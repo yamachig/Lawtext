@@ -32,6 +32,7 @@ export type PointerTargetType = (
     | "APPDX" // AppdxItem and AupplProvisionAppdxItem
     | "FIRSTPART" // e.g. "前段"
     | "LATTERPART" // e.g. "後段"
+    | "MAINPART" // e.g. "本文"
     | "PROVISO" // e.g. "ただし書"
     | "SUBITEM" // Subitem1, Subitem2, Subitem3, ...
     | "INFERIOR" // e.g. "の規定に基づく命令"

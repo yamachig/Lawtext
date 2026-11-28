@@ -413,6 +413,19 @@ export const $secondaryOnlyPointerFragment = factory
         )
         .or(r => r
             .action(r => r
+                .seqEqual("本文")
+            , (({ text, range }) => {
+                return new ____PF({
+                    relPos: RelPos.NAMED,
+                    targetType: "MAINPART",
+                    name: text(),
+                    range: range(),
+                });
+            })
+            )
+        )
+        .or(r => r
+            .action(r => r
                 .seqEqual("ただし書")
             , (({ text, range }) => {
                 return new ____PF({

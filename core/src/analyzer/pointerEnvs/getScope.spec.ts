@@ -2379,4 +2379,193 @@ describe("Test getScope", () => {
 
         assertELVaridity(inputElToBeModified, lawtext, true);
     });
+
+    it("Success case: \"本文\" followed by a series", () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+  （続行期日の指定）
+第二十二条　主宰者は、聴聞の期日における審理の結果、なお聴聞を続行する必要があると認めるときは、さらに新たな期日を定めることができる。
+２　前項の場合においては、当事者及び参加人に対し、あらかじめ、次回の聴聞の期日及び場所を書面により通知しなければならない。ただし、聴聞の期日に出頭した当事者及び参加人に対しては、当該聴聞の期日においてこれを告知すれば足りる。
+３　第十五条第三項及び第四項の規定は、前項本文の場合において、当事者又は参加人の所在が判明しないときにおける通知の方法について準用する。この場合において、同条第三項及び第四項中「不利益処分の名宛人となるべき者」とあるのは「当事者又は参加人」と、同項中「とき」とあるのは「とき（同一の当事者又は参加人に対する二回目以降の通知にあっては、当該措置を開始した日の翌日）」と読み替えるものとする。
+
+  （聴聞の再開）
+第二十五条　行政庁は、聴聞の終結後に生じた事情にかんがみ必要があると認めるときは、主宰者に対し、前条第三項の規定により提出された報告書を返戻して聴聞の再開を命ずることができる。第二十二条第二項本文及び第三項の規定は、この場合について準用する。
+`;
+        const inputElToBeModified = parse(lawtext).value;
+        const sentenceEnvsStruct = getSentenceEnvs(inputElToBeModified);
+        const appdxPointersResult = detectPointers(inputElToBeModified);
+        const appdxPointers = appdxPointersResult.value;
+        const getPointerEnvsResult = getPointerEnvs({ sentenceEnvsStruct, appdxPointers });
+
+        const expectedPointerRangesTexts = [
+            "前項",
+            "第十五条第三項及び第四項",
+            "前項本文",
+            "同条第三項及び第四項",
+            "同項",
+            "前条第三項",
+            "第二十二条第二項本文及び第三項",
+        ];
+
+        const targetPointerRangesTexts = [
+            "前項本文",
+            "第二十二条第二項本文及び第三項",
+        ];
+
+        const expectedTargetPointerRangesList: JsonEL[] = [
+            {
+                tag: "____PointerRanges",
+                attr: {
+                    targetContainerIDRanges: "[{\"from\":\"container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[2][num=2]\"}]",
+                },
+                children: [
+                    {
+                        tag: "____PointerRange",
+                        attr: {},
+                        children: [
+                            {
+                                tag: "____Pointer",
+                                attr: {},
+                                children: [
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "PREV",
+                                            targetType: "Paragraph",
+                                            name: "前項",
+                                            targetScope: "internal",
+                                            targetTextFragments: "[\"第二十二条\",\"第二項\"]",
+                                            targetContainerID: "container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[2][num=2]",
+                                            targetPath: "Article=22/Paragraph=2",
+                                        },
+                                        children: ["前項"],
+                                    },
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "NAMED",
+                                            targetType: "MAINPART",
+                                            name: "本文",
+                                        },
+                                        children: ["本文"],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
+                tag: "____PointerRanges",
+                attr: {
+                    targetContainerIDRanges: "[{\"from\":\"container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[2][num=2]\"},{\"from\":\"container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[3][num=3]\"}]",
+                },
+                children: [
+                    {
+                        tag: "____PointerRange",
+                        attr: {},
+                        children: [
+                            {
+                                tag: "____Pointer",
+                                attr: {},
+                                children: [
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "NAMED",
+                                            targetType: "Article",
+                                            name: "第二十二条",
+                                            num: "22",
+                                            targetScope: "internal",
+                                            targetTextFragments: "[\"第二十二条\"]",
+                                            targetContainerID: "container-Law-MainProvision[1]-Article[1][num=22]",
+                                            targetPath: "Article=22",
+                                        },
+                                        children: ["第二十二条"],
+                                    },
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "NAMED",
+                                            targetType: "Paragraph",
+                                            name: "第二項",
+                                            num: "2",
+                                            targetScope: "internal",
+                                            targetTextFragments: "[\"第二十二条\",\"第二項\"]",
+                                            targetContainerID: "container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[2][num=2]",
+                                            targetPath: "Article=22/Paragraph=2",
+                                        },
+                                        children: ["第二項"],
+                                    },
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "NAMED",
+                                            targetType: "MAINPART",
+                                            name: "本文",
+                                        },
+                                        children: ["本文"],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["及び"],
+                    },
+                    {
+                        tag: "____PointerRange",
+                        attr: {},
+                        children: [
+                            {
+                                tag: "____Pointer",
+                                attr: {},
+                                children: [
+                                    {
+                                        tag: "____PF",
+                                        attr: {
+                                            relPos: "NAMED",
+                                            targetType: "Paragraph",
+                                            name: "第三項",
+                                            num: "3",
+                                            targetScope: "internal",
+                                            targetTextFragments: "[\"第二十二条\",\"第三項\"]",
+                                            targetContainerID: "container-Law-MainProvision[1]-Article[1][num=22]-Paragraph[3][num=3]",
+                                            targetPath: "Article=22/Paragraph=3",
+                                        },
+                                        children: ["第三項"],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ];
+        const expectedErrorMessages: string[] = [];
+
+        [...getPointerEnvsResult.value.pointerRangesList.values()].forEach(r => getScope({
+            pointerRangesToBeModified: r,
+            pointerEnvsStruct: getPointerEnvsResult.value,
+        }));
+
+        assert.deepStrictEqual(
+            getPointerEnvsResult.value.pointerRangesList.map(r => r.text()),
+            expectedPointerRangesTexts,
+        );
+
+        // console.log(JSON.stringify(getPointerEnvsResult.value.pointerRangesList.filter(r => targetPointerRangesTexts.includes(r.text())).map(r => r.json(true)), null, 2));
+        assert.deepStrictEqual(
+            getPointerEnvsResult.value.pointerRangesList
+                .filter(r => targetPointerRangesTexts.includes(r.text()))
+                .map(r => r.json(true)),
+            expectedTargetPointerRangesList,
+        );
+
+        assert.deepStrictEqual([...getPointerEnvsResult.errors, ...appdxPointersResult.errors].map(e => e.message), expectedErrorMessages);
+
+        assertELVaridity(inputElToBeModified, lawtext, true);
+    });
 });

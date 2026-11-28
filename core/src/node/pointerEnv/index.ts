@@ -792,11 +792,11 @@ const locateContainersFromParent = (parentContainer: Container, fragment: ____PF
                     )
                 && ((c.num ?? null) === fragment.attr.num)
                 )
-            || (
-                (fragment.attr.targetType === "PROVISO")
-                && (c.el.tag === "Sentence")
-                && (c.el.attr.Function === "proviso")
-            )
+            // || (
+            //     (fragment.attr.targetType === "PROVISO")
+            //     && (c.el.tag === "Sentence")
+            //     && (c.el.attr.Function === "proviso")
+            // )
         ));
         return container ? [container] : [];
     }

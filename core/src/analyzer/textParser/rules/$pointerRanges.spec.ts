@@ -1554,4 +1554,90 @@ describe("Test $pointerRanges", () => {
             assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
         }
     });
+
+    it("Success case: \"本文\" followed by a series", () => {
+        const offset = 0;
+        const target = "第二十二条第二項本文及び第三項の規定は、この場合について準用する。";
+        const expectedErrorMessages: string[] = [];
+
+        const expectedPointerRanges = {
+            tag: "____PointerRanges",
+            attr: {},
+            children: [
+                {
+                    tag: "____PointerRange",
+                    attr: {},
+                    children: [
+                        {
+                            tag: "____Pointer",
+                            attr: {},
+                            children: [
+                                {
+                                    tag: "____PF",
+                                    attr: {
+                                        relPos: "NAMED",
+                                        targetType: "Article",
+                                        name: "第二十二条",
+                                    },
+                                    children: ["第二十二条"],
+                                },
+                                {
+                                    tag: "____PF",
+                                    attr: {
+                                        relPos: "NAMED",
+                                        targetType: "Paragraph",
+                                        name: "第二項",
+                                    },
+                                    children: ["第二項"],
+                                },
+                                {
+                                    tag: "____PF",
+                                    attr: {
+                                        relPos: "NAMED",
+                                        targetType: "MAINPART",
+                                        name: "本文",
+                                    },
+                                    children: ["本文"],
+                                },
+                            ],
+                        },
+                    ],
+                },
+                {
+                    tag: "__Text",
+                    attr: {},
+                    children: ["及び"],
+                },
+                {
+                    tag: "____PointerRange",
+                    attr: {},
+                    children: [
+                        {
+                            tag: "____Pointer",
+                            attr: {},
+                            children: [
+                                {
+                                    tag: "____PF",
+                                    attr: {
+                                        relPos: "NAMED",
+                                        targetType: "Paragraph",
+                                        name: "第三項",
+                                    },
+                                    children: ["第三項"],
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        };
+
+        const result = $pointerRanges.abstract().match(offset, target, env);
+        assert.isTrue(result.ok);
+        if (result.ok) {
+            // console.log(JSON.stringify(result.value.value.json(true), null, 2));
+            assert.deepStrictEqual(result.value.value.json(true), expectedPointerRanges);
+            assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
+        }
+    });
 });
