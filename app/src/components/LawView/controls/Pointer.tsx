@@ -3,7 +3,7 @@ import React from "react";
 import type { HTMLComponentProps, WrapperComponentProps } from "lawtext/dist/src/renderer/common/html.js";
 import { withKey } from "lawtext/dist/src/renderer/common/index.js";
 import { HTMLSentenceChildrenRun } from "lawtext/dist/src/renderer/rules/sentenceChildrenRun.js";
-import type { ____Pointer } from "lawtext/dist/src/node/el/controls/index.js";
+import type { ____Pointer, PointerTargetType } from "lawtext/dist/src/node/el/controls/index.js";
 import { ____PF } from "lawtext/dist/src/node/el/controls/index.js";
 import PeekView from "./PeekView.tsx";
 import ContainersView from "./ContainersView.tsx";
@@ -48,6 +48,17 @@ const getExternalTarget = (fragment: ____PF, fragmentsBefore: ____PF[]): Externa
         textFragments,
         lawTitle: fragment.attr.targetSuggestedLawTitle,
     };
+};
+
+const noPeekTargetTypes = new Set<PointerTargetType>([
+    "FIRSTPART",
+    "LATTERPART",
+    "MAINPART",
+    "PROVISO",
+]);
+
+const isNoPeekFragment = (fragment: ____PF): boolean => {
+    return noPeekTargetTypes.has(fragment.attr.targetType);
 };
 
 const getTargetTextFragments = (fragment: ____PF): string[] | undefined => {
@@ -108,7 +119,9 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
             }
             fragmentsBefore.push(child);
 
-            if (child.attr.targetType === "Law") {
+            if (isNoPeekFragment(child)) {
+                runs.push(<HTMLSentenceChildrenRun els={[child]} {...{ htmlOptions }} />);
+            } else if (child.attr.targetType === "Law") {
                 const lawTitle = child.attr.targetSuggestedLawTitle;
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
                     return <ExternalLawView lawNum={lawNum} lawTitle={lawTitle} htmlOptions={props.htmlOptions} />;
@@ -130,7 +143,7 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
     } else {
         for (const child of el.children) {
             const containerIDs = (child instanceof ____PF) ? getTargetContainerIDs(child) : null;
-            if ((child instanceof ____PF) && containerIDs) {
+            if ((child instanceof ____PF) && containerIDs && !isNoPeekFragment(child)) {
                 const textFragments = getTargetTextFragments(child);
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
                     return <ContainersView containerIDs={containerIDs} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
