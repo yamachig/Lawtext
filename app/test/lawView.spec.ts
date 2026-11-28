@@ -27,19 +27,24 @@ html,body {
         await testInfo.attach(`${lawId}-lawView`, { body: await page.screenshot(), contentType: "image/png" });
         if (testInfo.project.name.includes("Mobile")) {
             await page.getByTitle(/^サイドバーの表示を切り替える/).click();
-            await page.getByTitle(/^Wordファイルを保存：出力方式を選択/).waitFor({ state: "visible" });
+            await page.getByTitle(/^保存設定$/).waitFor({ state: "visible" });
             await testInfo.attach(`${lawId}-sidebar`, { body: await page.screenshot(), contentType: "image/png" });
         }
-        await page.getByTitle(/^Wordファイルを保存：出力方式を選択/).click();
+        await page.getByTitle(/^保存設定$/).click();
+        const radio = page.getByRole("radio", { name: /^添付PDFファイルを埋め込み＋画像化してWord出力/ });
+        await radio.check();
+        await expect(radio).toBeChecked();
         await testInfo.attach(`${lawId}-dropdown`, { body: await page.screenshot(), contentType: "image/png" });
+        await page.keyboard.press("Escape");
+        await radio.waitFor({ state: "hidden" });
         const downloadPromise = page.waitForEvent("download");
-        await page.getByTitle(/^Wordファイルを保存$/).getByText(/^添付PDFファイルを埋め込み＋画像化してWord出力/).click();
+        await page.getByTitle(/^Wordファイルを保存$/).click();
         const download = await downloadPromise;
         await download.saveAs(testInfo.outputPath(download.suggestedFilename()));
 
         if (testInfo.project.name.includes("Mobile")) {
             await page.mouse.click((page.viewportSize()?.width ?? 300) - 10, 10);
-            await page.getByTitle(/^Wordファイルを保存：出力方式を選択/).waitFor({ state: "hidden" });
+            await page.getByTitle(/^保存設定$/).waitFor({ state: "hidden" });
         }
 
         await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
