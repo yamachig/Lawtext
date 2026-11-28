@@ -65,7 +65,7 @@ html,body {
 
     const a_1 = page.getByText(/^第一条　この法律は、処分、行政指導及び届出に関する手続並びに命令等/);
     await a_1.getByText(/^命令等$/).first().click();
-    await expect(a_1).toHaveText(/第二条／八　命令等　内閣又は行政機関が定める次に掲げるものをいう。/);
+    await expect(a_1).toHaveText(/第二条第八号　命令等　内閣又は行政機関が定める次に掲げるものをいう。/);
 
     await testInfo.attach("a_1", { body: await page.screenshot(), contentType: "image/png" });
 

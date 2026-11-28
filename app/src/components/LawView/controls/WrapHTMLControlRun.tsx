@@ -12,6 +12,7 @@ import ContainersView from "./ContainersView.tsx";
 import PeekView from "./PeekView.tsx";
 import Pointer from "./Pointer.tsx";
 import LawNum from "./LawNum.tsx";
+import { makeTextFragments } from "lawtext/dist/src/node/pointerEnv/textFragments.js";
 
 
 export const WrapHTMLControlRun: React.FC<WrapperComponentProps> = props => {
@@ -29,8 +30,9 @@ export const WrapHTMLControlRun: React.FC<WrapperComponentProps> = props => {
         const declaration = analysis.declarations.get(el.attr.declarationID);
         const declContainer = analysis.sentenceEnvs[declaration.nameSentenceTextRange.start.sentenceIndex].container;
         const containerID = declContainer.containerID;
+        const textFragments = makeTextFragments(declContainer, { namedTextByContainer: new Map() });
         const ChildComponent: React.FC<HTMLComponentProps> = props => {
-            return <ContainersView containerIDs={[containerID]} {...{ htmlOptions: props.htmlOptions }} />;
+            return <ContainersView containerIDs={[containerID]} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
         };
         return <PeekView ChildComponent={ChildComponent} sentenceChildren={sentenceChildren} {...{ htmlOptions }} />;
 
