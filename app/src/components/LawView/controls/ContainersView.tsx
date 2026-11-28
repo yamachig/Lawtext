@@ -8,13 +8,19 @@ import { HTMLAnyELs } from "lawtext/dist/src/renderer/rules/any.js";
 import type { LawViewOptions } from "../common.tsx";
 import { EL } from "lawtext/dist/src/node/el/index.js";
 import { NotImplementedError } from "lawtext/dist/src/util/index.js";
+import { makeTextFragments } from "lawtext/dist/src/node/pointerEnv/textFragments.js";
 
 
-export interface ContainersViewProps { containerIDs: string[] }
+export interface ContainersViewProps {
+    containerIDs: string[],
+    textFragments?: string[],
+}
 
 export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) => {
-    const { containerIDs, htmlOptions } = props;
+    const { containerIDs, textFragments, htmlOptions } = props;
     const options = htmlOptions.options as LawViewOptions;
+
+    const singleTitleText = (textFragments && containerIDs.length === 1) ? textFragments.join("") : null;
 
     const analysis = options.lawData.analysis;
     if (!analysis) return null;
@@ -117,6 +123,15 @@ export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) 
         const containerElTitleTag = std.isMainProvision(container.el) ? "LawTitle" : titleTags
             .find(s => s.startsWith(container.el.tag));
 
+        const titleText = (
+            textFragments === undefined
+                ? ""
+                : (singleTitleText ?? makeTextFragments(container, { namedTextByContainer: new Map() }).join(""))
+        );
+        const containerTitleText = (
+            titleText && (std.isArticle(container.el) || std.isParagraphItem(container.el))
+        ) ? titleText : names.join("／");
+
         if (containerElTitleTag) {
             const containerEl = new EL(
                 std.isMainProvision(container.el) ? "Law" : container.el.tag,
@@ -125,7 +140,7 @@ export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) 
                     ...(
                         (std.isLaw(container.el) || std.isMainProvision(container.el))
                             ? [new EL("LawBody", {}, [new EL("LawTitle", {}, [names.join("／")])])]
-                            : [new EL(containerElTitleTag, {}, [names.join("／")])]
+                            : [new EL(containerElTitleTag, {}, [containerTitleText])]
                     ),
                     ...(
                         (std.isLaw(container.el) || std.isMainProvision(container.el) || std.isArticleGroup(container.el) || std.isSupplProvision(container.el))

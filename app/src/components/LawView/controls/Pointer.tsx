@@ -50,6 +50,12 @@ const getExternalTarget = (fragment: ____PF, fragmentsBefore: ____PF[]): Externa
     };
 };
 
+const getTargetTextFragments = (fragment: ____PF): string[] | undefined => {
+    return fragment.attr.targetTextFragments !== undefined
+        ? JSON.parse(fragment.attr.targetTextFragments) as string[]
+        : undefined;
+};
+
 const getTargetContainerIDs = (fragment: ____PF): string[] | null => {
     if (fragment.attr.targetContainerID !== undefined) {
         return [fragment.attr.targetContainerID];
@@ -125,8 +131,9 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
         for (const child of el.children) {
             const containerIDs = (child instanceof ____PF) ? getTargetContainerIDs(child) : null;
             if ((child instanceof ____PF) && containerIDs) {
+                const textFragments = getTargetTextFragments(child);
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
-                    return <ContainersView containerIDs={containerIDs} {...{ htmlOptions: props.htmlOptions }} />;
+                    return <ContainersView containerIDs={containerIDs} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
                 };
                 runs.push(<PeekView ChildComponent={ChildComponent} sentenceChildren={child.children} {...{ htmlOptions }} />);
             } else {
