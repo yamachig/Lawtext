@@ -16,6 +16,7 @@ import { scrollToLawAnchor } from "../../actions/scroll.ts";
 import { HTMLParagraphItemMenuCSS } from "./controls/WrapHTMLParagraphItem.tsx";
 import { HTMLToplevelAndArticlesMenuCSS } from "./controls/WrapHTMLToplevelAndArticles.tsx";
 import { HTMLAmendSupplProvisionsCSS } from "./controls/WrapHTMLAmendSupplProvisions.tsx";
+import { PeekViewGroupProvider } from "./controls/PeekView.tsx";
 
 
 const GlobalStyle = createGlobalStyle`
@@ -145,9 +146,13 @@ const LawDataComponent: React.FC<{
         options,
     };
 
-    return <HTMLLaw
-        el={lawData.el}
-        indent={0}
-        {...{ htmlOptions }}
-    />;
+    return (
+        <PeekViewGroupProvider>
+            <HTMLLaw
+                el={lawData.el}
+                indent={0}
+                {...{ htmlOptions }}
+            />
+        </PeekViewGroupProvider>
+    );
 };

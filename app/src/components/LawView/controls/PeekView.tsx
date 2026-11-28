@@ -16,11 +16,6 @@ const PeekViewTextSpan = styled.span`
     transition: background-color 0.3s, border-bottom-color 0.3s;
 `;
 
-enum PeekViewFloatState {
-    CLOSED,
-    OPEN,
-}
-
 const PeekViewFloatBlockInnerSpan = styled.div`
     position: relative;
     width: 100%;
@@ -50,37 +45,75 @@ export interface PeekViewProps {
     sentenceChildren: (string | SentenceChildEL)[],
 }
 
-interface PeekViewState { mode: PeekViewFloatState, arrowLeft: string }
+type OpenIDUpdater = string | null | ((prev: string | null) => string | null);
+
+class PeekViewGroupStore {
+    private openID: string | null = null;
+    private listenersByID = new Map<string, Set<() => void>>();
+
+    isOpen = (id: string) => this.openID === id;
+
+    setOpenID = (updater: OpenIDUpdater) => {
+        const prev = this.openID;
+        const next = typeof updater === "function" ? updater(prev) : updater;
+        if (next === prev) return;
+        this.openID = next;
+        if (prev !== null) this.notify(prev);
+        if (next !== null) this.notify(next);
+    };
+
+    subscribe = (id: string, listener: () => void) => {
+        let listeners = this.listenersByID.get(id);
+        if (!listeners) {
+            listeners = new Set();
+            this.listenersByID.set(id, listeners);
+        }
+        listeners.add(listener);
+        return () => {
+            listeners.delete(listener);
+            if (listeners.size === 0) this.listenersByID.delete(id);
+        };
+    };
+
+    private notify(id: string) {
+        const listeners = this.listenersByID.get(id);
+        if (!listeners) return;
+        for (const listener of listeners) listener();
+    }
+}
+
+const PeekViewGroupContext = React.createContext<PeekViewGroupStore | null>(null);
+
+const usePeekViewGroupStore = () => {
+    const [store] = React.useState(() => new PeekViewGroupStore());
+    return store;
+};
+
+export const PeekViewGroupProvider = ({ children }: { children?: React.ReactNode }) => {
+    const store = usePeekViewGroupStore();
+    return <PeekViewGroupContext value={store}>{children}</PeekViewGroupContext>;
+};
 
 export const PeekView = (props: HTMLComponentProps & PeekViewProps) => {
     const { ChildComponent, sentenceChildren, htmlOptions } = props;
 
+    const id = React.useId();
+
+    const fallbackStore = usePeekViewGroupStore();
+    const parentGroup = React.use(PeekViewGroupContext) ?? fallbackStore;
+    const { setOpenID } = parentGroup;
+    const subscribe = React.useCallback(
+        (listener: () => void) => parentGroup.subscribe(id, listener),
+        [parentGroup, id],
+    );
+    const isOpen = React.useSyncExternalStore(subscribe, () => parentGroup.isOpen(id));
 
     const refText = React.useRef<HTMLSpanElement>(null);
     const refWindow = React.useRef<HTMLSpanElement>(null);
 
-    const [state, setState] = React.useState<PeekViewState>({ mode: PeekViewFloatState.CLOSED, arrowLeft: "" });
+    const [arrowLeft, setArrowLeft] = React.useState("");
 
-    React.useEffect(() => {
-        return () => {
-            window.removeEventListener("resize", updateSize);
-        };
-    }, []);
-
-    const varRefTextSpanOnClick = (/* e: React.MouseEvent<HTMLSpanElement> */) => {
-        if (state.mode === PeekViewFloatState.OPEN) {
-            setState(prevState => ({ ...prevState, mode: PeekViewFloatState.CLOSED }));
-            window.removeEventListener("resize", updateSize);
-        } else {
-            setState(prevState => ({ ...prevState, mode: PeekViewFloatState.OPEN }));
-            setTimeout(() => {
-                updateSize();
-                window.addEventListener("resize", updateSize);
-            }, 0);
-        }
-    };
-
-    const updateSize = () => {
+    const updateSize = React.useCallback(() => {
         if (!refText.current || !refWindow.current) return;
 
         const textOffset = refText.current.getBoundingClientRect();
@@ -90,17 +123,39 @@ export const PeekView = (props: HTMLComponentProps & PeekViewProps) => {
         const windowLeft = windowOffset ? windowOffset.left : 0;
         const relLeft = textLeft - windowLeft;
         const left = Math.max(relLeft, em(0.2));
-        setState(prevState => ({ ...prevState, arrowLeft: `${left}px` }));
+        setArrowLeft(`${left}px`);
+    }, []);
+
+    React.useEffect(() => {
+        if (!isOpen) return;
+
+        const timer = setTimeout(updateSize, 0);
+        window.addEventListener("resize", updateSize);
+
+        return () => {
+            clearTimeout(timer);
+            window.removeEventListener("resize", updateSize);
+        };
+    }, [isOpen, updateSize]);
+
+    React.useEffect(() => {
+        return () => {
+            setOpenID(prev => (prev === id ? null : prev));
+        };
+    }, [setOpenID, id]);
+
+    const varRefTextSpanOnClick = () => {
+        setOpenID(prev => (prev === id ? null : id));
     };
 
     return (
-        <PeekViewSpan className={state.mode === PeekViewFloatState.OPEN ? "lawtext-container-ref-open" : undefined}>
+        <PeekViewSpan className={isOpen ? "lawtext-container-ref-open" : undefined}>
 
             <PeekViewTextSpan onClick={varRefTextSpanOnClick} ref={refText} className="lawtext-container-ref-text">
                 <HTMLSentenceChildrenRun els={sentenceChildren} {...{ htmlOptions }} />
             </PeekViewTextSpan>
 
-            {(state.mode !== PeekViewFloatState.CLOSED) && (
+            {isOpen && (
                 <div
                     style={{
                         width: "calc(100% - 1rem)",
@@ -128,9 +183,11 @@ export const PeekView = (props: HTMLComponentProps & PeekViewProps) => {
                         }}
                     >
                         <PeekViewFloatBlockInnerSpan>
-                            <PeekViewArrowSpan style={state.arrowLeft ? { marginLeft: state.arrowLeft } : { visibility: "hidden" }} />
+                            <PeekViewArrowSpan style={arrowLeft ? { marginLeft: arrowLeft } : { visibility: "hidden" }} />
                             <PeekViewWindowSpan ref={refWindow}>
-                                <ChildComponent {...{ htmlOptions }} />
+                                <PeekViewGroupProvider>
+                                    <ChildComponent {...{ htmlOptions }} />
+                                </PeekViewGroupProvider>
                             </PeekViewWindowSpan>
                         </PeekViewFloatBlockInnerSpan>
                     </div>
