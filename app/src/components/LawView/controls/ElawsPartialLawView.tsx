@@ -94,6 +94,9 @@ export const ElawsPartialLawView = (props: HTMLComponentProps & ElawsPartialLawV
                 if (title) {
                     title.children.splice(0, title.children.length, titleText);
                 }
+            } else if (std.isArticleGroup(el)) {
+                const titles = el.children.filter(std.isArticleGroupTitle);
+                (el.children as std.StdEL[]).splice(0, el.children.length, ...titles);
             }
 
             const inMainProvision = isMainProvisionChild(el);
