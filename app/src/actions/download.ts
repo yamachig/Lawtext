@@ -9,6 +9,7 @@ import { getLawTitleWithNum } from "../law_util.ts";
 import { newStdEL } from "lawtext/dist/src/law/std/index.js";
 import { analysisControlElFilter } from "lawtext/dist/src/node/el/controls/index.js";
 import type { LawData } from "../lawdata/common.ts";
+import { isAmendSupplProvision } from "lawtext/dist/src/renderer/rules/law.js";
 
 
 interface SelectionRange {
@@ -208,19 +209,37 @@ const getLawRange = (origLaw: EL, range: SelectionRange) => {
     return law;
 };
 
+export const withoutAmendSupplProvisions = (law: std.Law): std.Law => {
+    const lawBody = law.children.find(std.isLawBody);
+    if (!lawBody) return law;
+    const filteredChildren = lawBody.children.filter(c => !(std.isSupplProvision(c) && isAmendSupplProvision(c)));
+    if (filteredChildren.length === lawBody.children.length) return law;
+    const newLawBody = newStdEL("LawBody", lawBody.attr, filteredChildren);
+    return newStdEL(
+        "Law",
+        law.attr,
+        law.children.map(c => c === lawBody ? newLawBody : c),
+    );
+};
+
 export const downloadDocx = async (options: {
     lawData: LawData,
     downloadSelection: boolean,
     figPDFType: FigDataManagerOptions["figPDFType"],
+    includeAmendSupplProvisions: boolean,
     onMessage?: (message: string | null) => void,
     longTimeSeconds?: number,
 }): Promise<void> => {
-    const { lawData, downloadSelection, figPDFType, onMessage, longTimeSeconds } = {
+    const { lawData, downloadSelection, figPDFType, includeAmendSupplProvisions, onMessage, longTimeSeconds } = {
         longTimeSeconds: 5,
         ...options,
     };
     const range = downloadSelection ? tobeDownloadedRange() : null;
-    const law = range ? getLawRange(lawData.el, range) as std.Law : lawData.el;
+    const law = range
+        ? getLawRange(lawData.el, range) as std.Law
+        : includeAmendSupplProvisions
+            ? lawData.el
+            : withoutAmendSupplProvisions(lawData.el);
 
     let longTimeMessage = "";
     let lastInfo = {
@@ -230,7 +249,7 @@ export const downloadDocx = async (options: {
     };
 
     const longTimeTimer = setTimeout(() => {
-        longTimeMessage = "（処理に時間が掛かっています。Word保存メニューの\n「▼」から添付PDFの処理方法を変更できます）";
+        longTimeMessage = "（処理に時間が掛かっています。保存メニューの\n歯車アイコン（保存設定）から添付PDFの処理方法を変更できます）";
     }, longTimeSeconds * 1000);
 
     const updateMessage = (info?: {
@@ -269,8 +288,10 @@ export const downloadDocx = async (options: {
 };
 
 export const downloadLawtext = async (
-    law: std.Law,
+    origLaw: std.Law,
+    includeAmendSupplProvisions = false,
 ): Promise<void> => {
+    const law = includeAmendSupplProvisions ? origLaw : withoutAmendSupplProvisions(origLaw);
     const sLawtext = renderLawtext(law);
     const blob = new Blob(
         [sLawtext],
@@ -281,9 +302,11 @@ export const downloadLawtext = async (
 };
 
 export const downloadXml = async (
-    law: std.Law,
+    origLaw: std.Law,
     withAnnotation = false,
+    includeAmendSupplProvisions = false,
 ): Promise<void> => {
+    const law = includeAmendSupplProvisions ? origLaw : withoutAmendSupplProvisions(origLaw);
     const xml = renderer.renderXML(law, withAnnotation ? analysisControlElFilter : false);
     const blob = new Blob(
         [xml],

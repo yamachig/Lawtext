@@ -13,6 +13,7 @@ import type { NavigateFunction } from "react-router-dom";
 import getOnMessage from "../actions/getOnMessage.ts";
 import type { FigDataManagerOptions } from "lawtext/dist/src/renderer/common/docx/FigDataManager.js";
 import useSearchInput from "./useSearchInput.tsx";
+import { faGear } from "@fortawesome/free-solid-svg-icons";
 import { getAmendSupplProvisionGroups, isAmendSupplProvision } from "lawtext/dist/src/renderer/rules/law.js";
 import { getAmendSupplProvisionsLabel } from "./LawView/controls/WrapHTMLAmendSupplProvisions.tsx";
 
@@ -28,6 +29,141 @@ const SidebarHeadDiv = styled.div`
     flex-grow: 0;
     margin-bottom: 1rem;
 `;
+
+interface DownloadOptions {
+    figPDFType: FigDataManagerOptions["figPDFType"];
+    includeAmendSupplProvisions: boolean;
+}
+
+const defaultDownloadOptions: DownloadOptions = {
+    figPDFType: "render",
+    includeAmendSupplProvisions: false,
+};
+
+const downloadOptionsStorageKey = "lawtext_app:download_options";
+
+const figPDFTypeChoices: { value: FigDataManagerOptions["figPDFType"], label: string, description?: string }[] = [
+    {
+        value: "render",
+        label: "添付PDFファイルを画像化してWord出力",
+        description: "Wordファイルとして表示したり印刷するのに適しています。画像化に時間が掛かります。",
+    },
+    {
+        value: "embed",
+        label: "添付PDFファイルを埋め込んでWord出力",
+        description: "元のPDFのまま埋め込み、画像化を行わないため高速です。埋め込まれたPDFはダブルクリックで開けます。",
+    },
+    {
+        value: "embedAndRender",
+        label: "添付PDFファイルを埋め込み＋画像化してWord出力",
+    },
+    {
+        value: "srcText",
+        label: "添付PDFファイルを含めずWord出力",
+    },
+];
+
+const loadDownloadOptions = (): DownloadOptions => {
+    try {
+        const json = localStorage.getItem(downloadOptionsStorageKey);
+        if (!json) return defaultDownloadOptions;
+        const stored = JSON.parse(json) as Partial<DownloadOptions>;
+        return {
+            figPDFType: figPDFTypeChoices.some(c => c.value === stored.figPDFType)
+                ? stored.figPDFType as DownloadOptions["figPDFType"]
+                : defaultDownloadOptions.figPDFType,
+            includeAmendSupplProvisions: typeof stored.includeAmendSupplProvisions === "boolean"
+                ? stored.includeAmendSupplProvisions
+                : defaultDownloadOptions.includeAmendSupplProvisions,
+        };
+    } catch {
+        return defaultDownloadOptions;
+    }
+};
+
+const useDownloadOptions = () => {
+    const [downloadOptions, setDownloadOptions] = React.useState<DownloadOptions>(loadDownloadOptions);
+    const updateDownloadOptions = React.useCallback((newOptions: Partial<DownloadOptions>) => {
+        setDownloadOptions(prev => ({ ...prev, ...newOptions }));
+    }, []);
+    React.useEffect(() => {
+        try {
+            localStorage.setItem(downloadOptionsStorageKey, JSON.stringify(downloadOptions));
+        } catch {
+            //
+        }
+    }, [downloadOptions]);
+    return [downloadOptions, updateDownloadOptions] as const;
+};
+
+const GearIcon: React.FC = () => {
+    const [width, height, , , svgPathData] = faGear.icon;
+    return (
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ verticalAlign: "-0.15em" }}>
+            {(Array.isArray(svgPathData) ? svgPathData : [svgPathData]).map(d => <path key={d} d={d} />)}
+        </svg>
+    );
+};
+
+const DownloadOptionsDropdown: React.FC<{
+    downloadOptions: DownloadOptions,
+    updateDownloadOptions: (newOptions: Partial<DownloadOptions>) => void,
+}> = props => {
+    const { downloadOptions, updateDownloadOptions } = props;
+    const id = React.useId();
+    return (
+        <div className="dropdown d-flex">
+            <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                data-bs-toggle="dropdown"
+                data-bs-auto-close="outside"
+                aria-expanded="false"
+                style={{ padding: "0 6px" }}
+                title="保存設定"
+                aria-label="保存設定"
+            >
+                <GearIcon />
+            </button>
+            <div className="dropdown-menu" style={{ minWidth: "20rem", fontSize: ".875rem" }}>
+                <h6 className="dropdown-header">
+                    添付PDF（様式など）がある場合のWord出力方式：
+                </h6>
+                {figPDFTypeChoices.map(choice => (
+                    <label key={choice.value} className="dropdown-item" style={{ whiteSpace: "normal", cursor: "pointer" }}>
+                        <div className="form-check mb-0">
+                            <input
+                                className="form-check-input"
+                                type="radio"
+                                name={`${id}-figPDFType`}
+                                checked={downloadOptions.figPDFType === choice.value}
+                                onChange={() => updateDownloadOptions({ figPDFType: choice.value })}
+                            />
+                            <span className="form-check-label">{choice.label}</span>
+                            {choice.description && <div className="text-muted lh-1 small">{choice.description}</div>}
+                        </div>
+                    </label>
+                ))}
+                <div className="dropdown-divider"></div>
+                <h6 className="dropdown-header">
+                    その他の設定：
+                </h6>
+                <label className="dropdown-item" style={{ whiteSpace: "normal", cursor: "pointer" }}>
+                    <div className="form-check mb-0">
+                        <input
+                            className="form-check-input"
+                            type="checkbox"
+                            checked={downloadOptions.includeAmendSupplProvisions}
+                            onChange={e => updateDownloadOptions({ includeAmendSupplProvisions: e.target.checked })}
+                        />
+                        <span className="form-check-label">改正附則を含める</span>
+                        <div className="text-muted lh-1 small">Word・Lawtext・法令XMLの保存に適用されます（「Word（選択した条のみ）」は選択範囲に従います）。</div>
+                    </div>
+                </label>
+            </div>
+        </div>
+    );
+};
 
 const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
     const { origState, navigate, origSetState } = props;
@@ -50,24 +186,27 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
         navigate(`/${editingKey.replace("/", "")}`);
     };
 
+    const [downloadOptions, updateDownloadOptions] = useDownloadOptions();
+
     const downloadLawtextClick = () => {
         if (origState.law) {
-            downloadLawtext(origState.law.el);
+            downloadLawtext(origState.law.el, downloadOptions.includeAmendSupplProvisions);
         }
     };
 
     const downloadXmlClick = (withAnnotation: boolean) => {
         if (origState.law) {
-            downloadXml(origState.law.el, withAnnotation);
+            downloadXml(origState.law.el, withAnnotation, downloadOptions.includeAmendSupplProvisions);
         }
     };
 
-    const downloadDocx = (downloadSelection: boolean, figPDFType: FigDataManagerOptions["figPDFType"]) => {
+    const downloadDocx = (downloadSelection: boolean) => {
         if (origState.law) {
             origDownloadDocx({
                 lawData: origState.law,
                 downloadSelection,
-                figPDFType,
+                figPDFType: downloadOptions.figPDFType,
+                includeAmendSupplProvisions: downloadOptions.includeAmendSupplProvisions,
                 onMessage: getOnMessage({ key: `download-${new Date().toISOString()}`, origSetState }).onMessage,
             });
         }
@@ -128,42 +267,7 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
                         </span>
                         <div>
                             <span className="btn-group btn-group-sm" role="group">
-                                <div className="btn-group btn-group-sm" role="group">
-                                    <button className="btn btn-outline-primary" onClick={() => downloadDocx(false, "render")} title="Wordファイルを保存">Word</button>
-                                    <button type="button" className="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" style={{ padding: "0 3px" }} title="Wordファイルを保存：出力方式を選択"/>
-                                    <div className="dropdown-menu">
-                                        <h6 className="dropdown-header">
-                                            添付PDF（様式など）がある場合のWord出力方式：
-                                        </h6>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(false, "render")}
-                                        >
-                                            デフォルト：添付PDFファイルを画像化してWord出力
-                                            <div className="text-muted lh-1 small" style={{ whiteSpace: "normal" }}>Wordファイルとして表示したり印刷するのに適しています。画像化に時間が掛かります。</div>
-                                        </button>
-                                        <div className="dropdown-divider"></div>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(false, "embed")}
-                                        >
-                                            添付PDFファイルを埋め込んでWord出力
-                                            <div className="text-muted lh-1 small" style={{ whiteSpace: "normal" }}>元のPDFのまま埋め込み、画像化を行わないため高速です。埋め込まれたPDFはダブルクリックで開けます。</div>
-                                        </button>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(false, "embedAndRender")}
-                                        >
-                                            添付PDFファイルを埋め込み＋画像化してWord出力
-                                        </button>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(false, "srcText")}
-                                        >
-                                            添付PDFファイルを含めずWord出力
-                                        </button>
-                                    </div>
-                                </div>
+                                <button className="btn btn-outline-primary" onClick={() => downloadDocx(false)} title="Wordファイルを保存">Word</button>
                                 <button
                                     onClick={downloadLawtextClick}
                                     className="btn btn-outline-primary"
@@ -198,44 +302,10 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
                                     </div>
                                 </div>
                             </span>
-                            <span className="btn-group btn-group-sm" style={{ marginTop: "0.2rem" }} title="Wordファイルを保存（選択した条のみ）">
-                                <div className="btn-group btn-group-sm" role="group">
-                                    <button type="button" className="btn btn-outline-primary" style={{ padding: "0 8px" }} onClick={() => downloadDocx(true, "render")}>Word（選択した条のみ）</button>
-                                    <button type="button" className="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" style={{ padding: "0 8px" }} title="Wordファイルを保存（選択した条のみ）：出力方式を選択"/>
-                                    <div className="dropdown-menu">
-                                        <h6 className="dropdown-header">
-                                            添付PDF（様式など）がある場合のWord出力方式：
-                                        </h6>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(true, "render")}
-                                        >
-                                            デフォルト：添付PDFファイルを画像化してWord出力
-                                            <div className="text-muted lh-1 small" style={{ whiteSpace: "normal" }}>Wordファイルとして表示したり印刷するのに適しています。画像化に時間が掛かります。</div>
-                                        </button>
-                                        <div className="dropdown-divider"></div>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(true, "embed")}
-                                        >
-                                            添付PDFファイルを埋め込んでWord出力
-                                            <div className="text-muted lh-1 small" style={{ whiteSpace: "normal" }}>元のPDFのまま埋め込み、画像化を行わないため高速です。埋め込まれたPDFはダブルクリックで開けます。</div>
-                                        </button>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(true, "embedAndRender")}
-                                        >
-                                            添付PDFファイルを埋め込み＋画像化してWord出力
-                                        </button>
-                                        <button
-                                            className="dropdown-item"
-                                            onClick={() => downloadDocx(true, "srcText")}
-                                        >
-                                            添付PDFファイルを含めずWord出力
-                                        </button>
-                                    </div>
-                                </div>
-                            </span>
+                            <div style={{ marginTop: "0.2rem", display: "flex", alignItems: "stretch", gap: "0.2rem" }}>
+                                <button type="button" className="btn btn-sm btn-outline-primary" style={{ padding: "0 8px" }} onClick={() => downloadDocx(true)} title="Wordファイルを保存（選択した条のみ）">Word（選択した条のみ）</button>
+                                <DownloadOptionsDropdown downloadOptions={downloadOptions} updateDownloadOptions={updateDownloadOptions} />
+                            </div>
                         </div >
                     </div >
                 }
