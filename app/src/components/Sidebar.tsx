@@ -56,9 +56,9 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
         }
     };
 
-    const downloadXmlClick = () => {
+    const downloadXmlClick = (withAnnotation: boolean) => {
         if (origState.law) {
-            downloadXml(origState.law.el);
+            downloadXml(origState.law.el, withAnnotation);
         }
     };
 
@@ -127,9 +127,9 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
                             保存：
                         </span>
                         <div>
-                            <span className="btn-group btn-group-sm" role="group" title="Wordファイルを保存">
+                            <span className="btn-group btn-group-sm" role="group">
                                 <div className="btn-group btn-group-sm" role="group">
-                                    <button className="btn btn-outline-primary" onClick={() => downloadDocx(false, "render")}>Word</button>
+                                    <button className="btn btn-outline-primary" onClick={() => downloadDocx(false, "render")} title="Wordファイルを保存">Word</button>
                                     <button type="button" className="btn btn-outline-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" style={{ padding: "0 3px" }} title="Wordファイルを保存：出力方式を選択"/>
                                     <div className="dropdown-menu">
                                         <h6 className="dropdown-header">
@@ -167,15 +167,36 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
                                 <button
                                     onClick={downloadLawtextClick}
                                     className="btn btn-outline-primary"
+                                    title="Lawtextファイルを保存"
                                 >
                                     Lawtext
                                 </button>
-                                <button
-                                    onClick={downloadXmlClick}
-                                    className="btn btn-outline-primary"
-                                >
-                                    法令XML
-                                </button>
+                                <div className="btn-group btn-group-sm" role="group">
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-primary dropdown-toggle"
+                                        data-bs-toggle="dropdown"
+                                        aria-expanded="false"
+                                        title="法令XMLを保存"
+                                    >
+                                        法令XML
+                                    </button>
+                                    <div className="dropdown-menu">
+                                        <button
+                                            className="dropdown-item"
+                                            onClick={() => downloadXmlClick(false)}
+                                        >
+                                            法令標準XML
+                                        </button>
+                                        <button
+                                            className="dropdown-item"
+                                            onClick={() => downloadXmlClick(true)}
+                                        >
+                                            定義語・条項参照等のアノテーション付き法令XML
+                                            <div className="text-muted lh-1 small" style={{ whiteSpace: "normal" }}>Lawtextで解析した定義語・条項参照等を、<code style={{ color: "inherit" }}>&quot;____&quot;</code>から始まる制御タグとして付与して出力します。</div>
+                                        </button>
+                                    </div>
+                                </div>
                             </span>
                             <span className="btn-group btn-group-sm" style={{ marginTop: "0.2rem" }} title="Wordファイルを保存（選択した条のみ）">
                                 <div className="btn-group btn-group-sm" role="group">

@@ -7,6 +7,7 @@ import { FigDataManager } from "lawtext/dist/src/renderer/common/docx/FigDataMan
 import { saveAs } from "file-saver";
 import { getLawTitleWithNum } from "../law_util.ts";
 import { newStdEL } from "lawtext/dist/src/law/std/index.js";
+import { analysisControlElFilter } from "lawtext/dist/src/node/el/controls/index.js";
 import type { LawData } from "../lawdata/common.ts";
 
 
@@ -281,12 +282,13 @@ export const downloadLawtext = async (
 
 export const downloadXml = async (
     law: std.Law,
+    withAnnotation = false,
 ): Promise<void> => {
-    const xml = renderer.renderXML(law);
+    const xml = renderer.renderXML(law, withAnnotation ? analysisControlElFilter : false);
     const blob = new Blob(
         [xml],
         { type: "application/xml" },
     );
     const lawName = getLawTitleWithNum(law) || "lawtext_output";
-    saveAs(blob, `${lawName}.xml`);
+    saveAs(blob, withAnnotation ? `${lawName}.annotated.xml` : `${lawName}.xml`);
 };
