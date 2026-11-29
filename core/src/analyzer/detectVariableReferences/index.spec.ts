@@ -5278,4 +5278,47 @@ describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
 
         assertELVaridity(inputElToBeModified, lawtext, true);
     });
+
+    it("Success case: name including a Ruby", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        // The name "泡消火薬剤" (without Rt, consistent with the sentence text) is split into the elements by the Ruby
+        // (Ruby "泡", "消火薬剤の性状は、…"). The name is searched across the elements,
+        // and the VarRef keeps the original elements including the Ruby (removing the VarRef restores the original law).
+        const lawtext = `\
+  （定義）
+第二条　この省令において、次の各号に掲げる用語の意義は、当該各号に定めるところによる。
+  一　<Ruby>泡<Rt>あわ</Rt></Ruby>消火薬剤　基剤に<Ruby>泡<Rt>あわ</Rt></Ruby>安定剤その他の薬剤を添加した液状のもので、水（海水を含む。以下第六号において同じ。）と一定の濃度に混合し、空気又は不活性気体を機械的に混入し、<Ruby>泡<Rt>あわ</Rt></Ruby>を発生させ、消火に使用する薬剤をいう。
+
+  （性状）
+第三条　<Ruby>泡<Rt>あわ</Rt></Ruby>消火薬剤の性状は、次の各号に適合するものでなければならない。
+  一　均質であること。
+  二　変質防止のための有効な措置が講じられていること。
+  三　発生した<Ruby>泡<Rt>あわ</Rt></Ruby>は、石油類その他の可燃性液体の表面を流動展開し、かつ、木材その他の固体の表面に付着するものであること。
+  四　著しい毒性又は損傷性を有しないものであること。
+`;
+        const law = parse(lawtext).value;
+        const textBeforeAnalysis = law.text();
+        const analysis = await analyze({ elToBeModified: law });
+        assertELVaridity(law, lawtext, true);
+        assert.strictEqual(law.text(), textBeforeAnalysis);
+
+        const varRefs = analysis.variableReferences.filter(v => v.attr.refName === "泡消火薬剤");
+        assert.deepStrictEqual(
+            varRefs.map(v => [v.attr.declarationID, v.refSentenceTextRange]),
+            [
+                [
+                    "decl-sentence_1-text_0_5",
+                    {
+                        start: { sentenceIndex: 3, textOffset: 0 },
+                        end: { sentenceIndex: 3, textOffset: 5 },
+                    },
+                ],
+            ],
+        );
+        assert.deepStrictEqual(
+            varRefs[0].children.map(c => (typeof c === "string") ? c : [c.tag, c.text()]),
+            [["Ruby", "泡あわ"], ["__Text", "消火薬剤"]],
+        );
+    });
 });
+

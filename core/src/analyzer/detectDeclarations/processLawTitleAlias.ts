@@ -10,6 +10,8 @@ import type { Declarations } from "../common/declarations.ts";
 import { isIgnoreAnalysis } from "../common/index.ts";
 import type { EL } from "../../node/el/index.ts";
 import type { LawTitleByLawNum } from "./processLawRef.ts";
+import type { InlineTextRun } from "../common/inlineTextRun.ts";
+import { canSplitInlineTextRunAt, getInlineTextRunEndingAt, getInlineTextRuns, rangeOfELs, splitInlineTextRun } from "../common/inlineTextRun.ts";
 
 export type LawNumsByLawTitle = (lawTitle: string) => readonly string[];
 
@@ -138,9 +140,16 @@ class LawTitleResolver {
     /**
      * Find the longest law title at the end of the text.
      * @param textEnd - The position of the end of the text, used to check the scopes of aliases.
+     * @param canStartAt - Whether the law title can start at the offset in the text
+     *   (e.g. not in the middle of a Ruby).
      */
-    public findLawTitleAtEnd(text: string, textEnd: SentenceTextPos): string | null {
+    public findLawTitleAtEnd(
+        text: string,
+        textEnd: SentenceTextPos,
+        canStartAt: (offset: number) => boolean = () => true,
+    ): string | null {
         for (let length = text.length; length >= 2; length--) {
+            if (!canStartAt(text.length - length)) continue;
             const candidate = text.slice(text.length - length);
             const candidateRange: SentenceTextRange = {
                 start: { sentenceIndex: textEnd.sentenceIndex, textOffset: textEnd.textOffset - length },
@@ -168,11 +177,32 @@ const getOwnLawNum = (sentenceEnvsStruct: SentenceEnvsStruct): string | null => 
     return lawNum ? lawNum.text() : null;
 };
 
-const sliceText = (textEL: __Text, start: number, end: number): __Text => {
-    return new __Text(
-        textEL.text().slice(start, end),
-        textEL.range && [textEL.range[0] + start, textEL.range[0] + end],
+/**
+ * Find the longest law title at the end of the run of the inline text elements
+ * (e.g. "激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律",
+ * where the law title is split into the elements by the Ruby),
+ * and split the run into the elements before the law title and the elements of the law title.
+ */
+const findLawTitleAtEndOfRun = (
+    run: InlineTextRun,
+    sentenceEnv: SentenceEnv,
+    resolver: LawTitleResolver,
+) => {
+    const lawTitle = resolver.findLawTitleAtEnd(
+        run.text,
+        { sentenceIndex: sentenceEnv.index, textOffset: run.textRange[1] },
+        offset => canSplitInlineTextRunAt(run, offset),
     );
+    if (!lawTitle) return null;
+
+    const resolved = resolver.resolve(lawTitle, lawTitleRangeAtEnd(sentenceEnv, run.textRange, lawTitle));
+    if (!resolved) return null;
+
+    const restLength = run.text.length - lawTitle.length;
+    const split = splitInlineTextRun(run, restLength, run.text.length);
+    if (!split) return null;
+
+    return { lawTitle, resolved, restLength, restELs: split.before, lawTitleELs: split.inner };
 };
 
 /**
@@ -243,51 +273,43 @@ const processInlineAlias = (
         const parentheses = elToBeModified.children[i];
         if (!(parentheses instanceof __Parentheses && parentheses.attr.type === "round")) continue;
 
-        const prevText = elToBeModified.children[i - 1];
-        if (!(prevText instanceof __Text)) continue;
+        // The text preceding the parentheses may be split into inline elements by a Ruby, etc.
+        const prevRun = getInlineTextRunEndingAt(elToBeModified, i - 1, sentenceEnv);
+        if (!prevRun) continue;
 
         const declaration = getAliasDeclarationOfParentheses(parentheses);
         if (!declaration) continue;
 
-        const prevTextRange = sentenceEnv.textRageOfEL(prevText);
-        if (!prevTextRange) continue;
-
-        const prevTextString = prevText.text();
-        const lawTitle = resolver.findLawTitleAtEnd(prevTextString, { sentenceIndex: sentenceEnv.index, textOffset: prevTextRange[1] });
-        if (!lawTitle) continue;
-
-        const resolved = resolver.resolve(lawTitle, lawTitleRangeAtEnd(sentenceEnv, prevTextRange, lawTitle));
-        if (!resolved) continue;
+        const found = findLawTitleAtEndOfRun(prevRun, sentenceEnv, resolver);
+        if (!found) continue;
+        const { lawTitle, resolved, restLength, restELs, lawTitleELs } = found;
         const { lawNum } = resolved;
 
-        const restLength = prevTextString.length - lawTitle.length;
-        const restText = restLength > 0 ? sliceText(prevText, 0, restLength) : null;
-        const lawTitleText = sliceText(prevText, restLength, prevTextString.length);
-
+        const lawTitleRange = rangeOfELs(lawTitleELs);
         const lawRef = new ____LawRef({
-            range: (lawTitleText.range && parentheses.range) ? [lawTitleText.range[0], parentheses.range[1]] : null,
+            range: (lawTitleRange && parentheses.range) ? [lawTitleRange[0], parentheses.range[1]] : null,
             lawNum,
             suggestedLawTitle: lawTitle,
             includingDeclarationID: declaration.attr.declarationID,
         });
-        lawRef.children.push(lawTitleText, parentheses);
+        lawRef.children.push(...lawTitleELs, parentheses);
 
         elToBeModified.children.splice(
-            i - 1,
-            2,
-            ...(restText ? [restText] : []),
+            prevRun.firstChildIndex,
+            i - prevRun.firstChildIndex + 1,
+            ...restELs,
             lawRef,
         );
-        if (!restText) i--;
+        i = prevRun.firstChildIndex + restELs.length;
 
         errors.push(new ErrorMessage(
             lawTitleWithoutLawNumMessage("processLawTitleAlias", lawTitle, resolved),
-            lawTitleText.range ?? [0, 0],
+            lawTitleRange ?? [0, 0],
         ));
 
         toLawTitleDeclaration(declaration, lawNum, {
-            start: { sentenceIndex: sentenceEnv.index, textOffset: prevTextRange[0] + restLength },
-            end: { sentenceIndex: sentenceEnv.index, textOffset: prevTextRange[1] },
+            start: { sentenceIndex: sentenceEnv.index, textOffset: prevRun.textRange[0] + restLength },
+            end: { sentenceIndex: sentenceEnv.index, textOffset: prevRun.textRange[1] },
         });
 
         results.push({ lawRef, declarationID: declaration.attr.declarationID, sentenceEnv });
@@ -304,11 +326,20 @@ const processInlineAlias = (
     return results;
 };
 
-const findTextELContaining = (
+/**
+ * Find the run of the inline text elements containing the text range
+ * (the text may be split into inline elements by a Ruby, etc.).
+ */
+const findInlineTextRunContaining = (
     el: EL,
     sentenceEnv: SentenceEnv,
     textRange: [number, number],
-): { parent: EL, textEL: __Text, textELRange: [number, number] } | null => {
+): { parent: EL, run: InlineTextRun } | null => {
+    for (const run of getInlineTextRuns(el, sentenceEnv)) {
+        if (run.textRange[1] <= textRange[0] || textRange[1] <= run.textRange[0]) continue;
+        if (!(run.textRange[0] <= textRange[0] && textRange[1] <= run.textRange[1])) return null;
+        return { parent: el, run };
+    }
     for (const child of el.children) {
         if (typeof child === "string") continue;
         if (child instanceof ____LawRef || child instanceof ____Declaration) continue;
@@ -316,10 +347,7 @@ const findTextELContaining = (
         if (!childRange) continue;
         if (childRange[1] <= textRange[0] || textRange[1] <= childRange[0]) continue;
         if (!(childRange[0] <= textRange[0] && textRange[1] <= childRange[1])) return null;
-        if (child instanceof __Text) {
-            return { parent: el, textEL: child, textELRange: childRange };
-        }
-        return findTextELContaining(child, sentenceEnv, textRange);
+        return findInlineTextRunContaining(child, sentenceEnv, textRange);
     }
     return null;
 };
@@ -350,34 +378,32 @@ const processDefinitionAlias = (
     if (!sentenceEnv) return null;
     if (sentenceEnv.text.slice(start.textOffset, end.textOffset) !== lawTitle) return null;
 
-    const found = findTextELContaining(sentenceEnv.el, sentenceEnv, [start.textOffset, end.textOffset]);
+    const found = findInlineTextRunContaining(sentenceEnv.el, sentenceEnv, [start.textOffset, end.textOffset]);
     if (!found) return null;
-    const { parent, textEL, textELRange } = found;
+    const { parent, run } = found;
 
-    const titleStart = start.textOffset - textELRange[0];
-    const titleEnd = end.textOffset - textELRange[0];
-    const textELString = textEL.text();
+    const split = splitInlineTextRun(run, start.textOffset - run.textRange[0], end.textOffset - run.textRange[0]);
+    if (!split) return null;
 
-    const lawTitleText = sliceText(textEL, titleStart, titleEnd);
+    const lawTitleRange = rangeOfELs(split.inner);
     const lawRef = new ____LawRef({
-        range: lawTitleText.range,
+        range: lawTitleRange,
         lawNum,
         suggestedLawTitle: lawTitle,
     });
-    lawRef.children.push(lawTitleText);
+    lawRef.children.push(...split.inner);
 
-    const index = (parent.children as (EL | string)[]).indexOf(textEL);
     parent.children.splice(
-        index,
-        1,
-        ...(titleStart > 0 ? [sliceText(textEL, 0, titleStart)] : []),
+        run.firstChildIndex,
+        run.lastChildIndex - run.firstChildIndex + 1,
+        ...split.before,
         lawRef,
-        ...(titleEnd < textELString.length ? [sliceText(textEL, titleEnd, textELString.length)] : []),
+        ...split.after,
     );
 
     errors.push(new ErrorMessage(
         lawTitleWithoutLawNumMessage("processLawTitleAlias", lawTitle, resolved),
-        lawTitleText.range ?? [0, 0],
+        lawTitleRange ?? [0, 0],
     ));
 
     toLawTitleDeclaration(declaration, lawNum, value.sentenceTextRange);
@@ -466,45 +492,39 @@ const processLawTitleBeforePointerRangesInEL = (
 
         // Only the text immediately preceding the PointerRanges is checked.
         // (PointerEnv.getLocated also takes the element immediately preceding the PointerRanges as the law.)
-        const prevText = elToBeModified.children[i - 1];
-        if (!(prevText instanceof __Text)) continue;
+        // The text may be split into inline elements by a Ruby, etc.
+        // (e.g. "激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律第二条第一項").
+        const prevRun = getInlineTextRunEndingAt(elToBeModified, i - 1, sentenceEnv);
+        if (!prevRun) continue;
 
         // Only a named pointer (e.g. "第二条", "附則第三項", "別表第一") can follow a law title.
         const firstFragment = pointerRanges.ranges()[0]?.pointers()[0]?.fragments()[0];
         if (!firstFragment || firstFragment.attr.relPos !== RelPos.NAMED) continue;
 
-        const prevTextRange = sentenceEnv.textRageOfEL(prevText);
-        if (!prevTextRange) continue;
+        const found = findLawTitleAtEndOfRun(prevRun, sentenceEnv, resolver);
+        if (!found) continue;
+        const { lawTitle, resolved, restELs, lawTitleELs } = found;
 
-        const prevTextString = prevText.text();
-        const lawTitle = resolver.findLawTitleAtEnd(prevTextString, { sentenceIndex: sentenceEnv.index, textOffset: prevTextRange[1] });
-        if (!lawTitle) continue;
-
-        const resolved = resolver.resolve(lawTitle, lawTitleRangeAtEnd(sentenceEnv, prevTextRange, lawTitle));
-        if (!resolved) continue;
-
-        const restLength = prevTextString.length - lawTitle.length;
-        const restText = restLength > 0 ? sliceText(prevText, 0, restLength) : null;
-        const lawTitleText = sliceText(prevText, restLength, prevTextString.length);
-
+        const lawTitleRange = rangeOfELs(lawTitleELs);
         const lawRef = new ____LawRef({
-            range: lawTitleText.range,
+            range: lawTitleRange,
             lawNum: resolved.lawNum,
             suggestedLawTitle: lawTitle,
         });
-        lawRef.children.push(lawTitleText);
+        lawRef.children.push(...lawTitleELs);
 
         elToBeModified.children.splice(
-            i - 1,
-            1,
-            ...(restText ? [restText] : []),
+            prevRun.firstChildIndex,
+            i - prevRun.firstChildIndex,
+            ...restELs,
             lawRef,
         );
-        if (restText) i++;
+        // Points to the PointerRanges.
+        i = prevRun.firstChildIndex + restELs.length + 1;
 
         errors.push(new ErrorMessage(
             lawTitleWithoutLawNumMessage("processLawTitleBeforePointerRanges", lawTitle, resolved),
-            lawTitleText.range ?? [0, 0],
+            lawTitleRange ?? [0, 0],
         ));
 
         results.push({ lawRef, sentenceEnv });

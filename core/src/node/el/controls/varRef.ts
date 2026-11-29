@@ -7,6 +7,12 @@ export interface VarRefOptions {
     declarationID: string,
     refSentenceTextRange: SentenceTextRange,
     range: [start: number, end: number] | null,
+    /**
+     * The children of the VarRef. Defaults to the refName.
+     * Specified when the referring text is split into elements (e.g. by a Ruby),
+     * so that the original elements are kept (removing the VarRef restores the original law).
+     */
+    children?: (EL | string)[],
 }
 
 export class ____VarRef extends EL {
@@ -40,6 +46,6 @@ export class ____VarRef extends EL {
             refSentenceTextRange: JSON.stringify(refSentenceTextRange),
         };
 
-        this.children.push(refName);
+        this.children.push(...(options.children ?? [refName]));
     }
 }

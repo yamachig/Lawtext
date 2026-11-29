@@ -14,6 +14,8 @@ import { isSentenceText, sentenceTextRangeContains, toSentenceTextRanges } from 
 import { isIgnoreAnalysis } from "../common/index.ts";
 import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
 import getScope from "../pointerEnvs/getScope.ts";
+import type { InlineTextEL } from "../common/inlineTextRun.ts";
+import { isInlineTextEL, sliceTextEL } from "../common/inlineTextRun.ts";
 
 const isWordLikeCharForShortNameBoundary = (char: string): boolean => (
     /^[\u3400-\u9fff\uf900-\ufaff々〆ヵヶァ-ヶｦ-ﾟA-Za-z0-9０-９Ａ-Ｚａ-ｚ]$/u.test(char)
@@ -185,6 +187,7 @@ const createVarRef = (
     textOffsetStart: number,
     textOffsetEnd: number,
     range: [start: number, end: number] | null,
+    children?: SentenceChildEL[],
 ): ____VarRef => new ____VarRef({
     refName: declaration.attr.name,
     declarationID: declaration.attr.declarationID,
@@ -199,6 +202,7 @@ const createVarRef = (
         },
     },
     range,
+    children,
 });
 
 const replaceTextELRangeWithVarRef = (
@@ -333,9 +337,26 @@ interface CrossChildMatch {
     end: number,
 }
 
-const isCrossChildReferenceSegment = (child: unknown): child is SentenceChildEL => (
-    child instanceof __Text
+/**
+ * The elements which a name can be split into.
+ * - ____PointerRanges: a part of a name may be taken as a pointer (e.g. "第一号被保険者").
+ * - Ruby, Sup, Sub (InlineTextEL): a name may include a Ruby
+ *   (e.g. "激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律", "<Ruby>泡<Rt>あわ</Rt></Ruby>消火薬剤").
+ */
+const isCrossChildReferenceSegment = (child: unknown): child is (InlineTextEL | ____PointerRanges) => (
+    isInlineTextEL(child)
     || child instanceof ____PointerRanges
+);
+
+/**
+ * Whether the name can start or end at the offset (in the sentence text) of the segment:
+ * only at the boundaries of the segments, or in the middle of a __Text
+ * (a Ruby, Sup, Sub or ____PointerRanges cannot be split).
+ */
+const canSplitSegmentAt = (segment: DirectTextSegment, textOffset: number): boolean => (
+    textOffset === segment.textStart
+    || textOffset === segment.textEnd
+    || segment.child instanceof __Text
 );
 
 const findSegmentIndexAtOffset = (
@@ -372,7 +393,8 @@ const findFirstCrossChildVariableReference = (
                 currentGroup.push({
                     child,
                     childIndex,
-                    text: child.text(),
+                    // The text without Rt (consistent with the sentence text and the names of the declarations).
+                    text: sentenceEnv.text.slice(textRange[0], textRange[1]),
                     textStart: textRange[0],
                     textEnd: textRange[1],
                 });
@@ -402,11 +424,18 @@ const findFirstCrossChildVariableReference = (
                     && endSegmentIndex >= 0
                     && startSegmentIndex !== endSegmentIndex
                 );
-                const includesPointerRanges = (
+                // A name in consecutive __Text's only (not split by a ____PointerRanges, Ruby, etc.) is
+                // not processed here, but by matchVariableReferences for each __Text.
+                const includesNonTextSegment = (
                     crossesChildren
                     && segments
                         .slice(startSegmentIndex, endSegmentIndex + 1)
-                        .some(segment => segment.child instanceof ____PointerRanges)
+                        .some(segment => !(segment.child instanceof __Text))
+                );
+                const canSplit = (
+                    crossesChildren
+                    && canSplitSegmentAt(segments[startSegmentIndex], start)
+                    && canSplitSegmentAt(segments[endSegmentIndex], end)
                 );
                 const refSentenceTextRange: SentenceTextRange = {
                     start: {
@@ -420,7 +449,8 @@ const findFirstCrossChildVariableReference = (
                 };
 
                 if (
-                    includesPointerRanges
+                    includesNonTextSegment
+                    && canSplit
                     && declarationScopeContains(declaration, refSentenceTextRange)
                     && (
                         !bestMatch
@@ -464,6 +494,29 @@ const replaceCrossChildVariableReference = (
     if (0 < firstOffsetStart && !(firstSegment.child instanceof __Text)) return null;
     if (lastOffsetEnd < lastSegment.text.length && !(lastSegment.child instanceof __Text)) return null;
 
+    // The children of the VarRef.
+    // A Ruby, Sup or Sub is kept as it is, so that removing the VarRef restores the original law.
+    // A ____PointerRanges (a part of the name wrongly taken as a pointer) is replaced by a plain text.
+    const varRefChildren: SentenceChildEL[] = [];
+    for (let segmentIndex = startSegmentIndex; segmentIndex <= endSegmentIndex; segmentIndex++) {
+        const segment = match.segments[segmentIndex];
+        const offsetStart = Math.max(match.start, segment.textStart) - segment.textStart;
+        const offsetEnd = Math.min(match.end, segment.textEnd) - segment.textStart;
+        if (segment.child instanceof __Text) {
+            varRefChildren.push(
+                (offsetStart === 0 && offsetEnd === segment.text.length)
+                    ? segment.child
+                    : sliceTextEL(segment.child, offsetStart, offsetEnd),
+            );
+        } else if (segment.child instanceof ____PointerRanges) {
+            varRefChildren.push(new __Text(segment.text, segment.child.range));
+        } else {
+            varRefChildren.push(segment.child);
+        }
+    }
+    // If the name consists of plain texts only, the VarRef has the name as its child as usual.
+    const keepsChildren = varRefChildren.some(c => !(c instanceof __Text));
+
     const newItems: SentenceChildEL[] = [];
 
     if (0 < firstOffsetStart) {
@@ -488,6 +541,7 @@ const replaceCrossChildVariableReference = (
         (sourceRangeStart !== null && sourceRangeEnd !== null)
             ? [sourceRangeStart, sourceRangeEnd]
             : null,
+        keepsChildren ? varRefChildren : undefined,
     );
     newItems.push(varRef);
 
