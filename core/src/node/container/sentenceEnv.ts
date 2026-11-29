@@ -319,9 +319,23 @@ export const textOfSentenceText = (el: SentenceText): string => {
                 return "";
             }
         }).join("");
+    } else if (el.isControl) {
+        return textOfWrappedChildren(el);
     } else {
         return el.text();
     }
+};
+
+const textOfWrappedChildren = (el: EL): string => {
+    return el.children.map(c => {
+        if (typeof c === "string") {
+            return c;
+        } else if (isSentenceText(c)) {
+            return textOfSentenceText(c);
+        } else {
+            return textOfWrappedChildren(c);
+        }
+    }).join("");
 };
 
 export function *enumerateSentenceTexts(el: EL): Iterable<SentenceText> {

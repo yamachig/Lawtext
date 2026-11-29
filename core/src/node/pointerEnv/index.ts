@@ -131,6 +131,8 @@ export class PointerEnv {
 
     public located: LocatedInfo | null = null;
 
+    private _locating = false;
+
     public pointer: ____Pointer;
     public sentenceEnv: SentenceEnv;
     public sentenceEnvsStruct: SentenceEnvsStruct;
@@ -188,7 +190,15 @@ export class PointerEnv {
 
         if (this.located && !force) return;
 
-        const newLocated = this.getLocated({ force, declarations, lawRefByDeclarationID });
+        if (this._locating) return;
+
+        let newLocated: LocatedInfo | null;
+        this._locating = true;
+        try {
+            newLocated = this.getLocated({ force, declarations, lawRefByDeclarationID });
+        } finally {
+            this._locating = false;
+        }
 
         if (newLocated) {
             this.located = newLocated;
@@ -266,6 +276,12 @@ export class PointerEnv {
         }
     }
 
+    private locateReferred(referredEnv: PointerEnv, options: Required<LocateOptions>): LocatedInfo | null {
+        if (referredEnv === this || referredEnv._locating) return null;
+        referredEnv.locate(options);
+        return referredEnv.located;
+    }
+
     public getLocated(options: Required<LocateOptions>): LocatedInfo | null {
         const {
             force,
@@ -306,6 +322,7 @@ export class PointerEnv {
 
             const processPointerLike = (pointerLike: PointerLike) => {
                 if (pointerLike instanceof PointerEnv) {
+                    if (pointerLike === this) return null;
                     if (sameTargetType !== "Law" && pointerLike.pointer.fragments().some(f => f.attr.targetType === sameTargetType)) {
                         return pointerLike;
                     }
@@ -343,8 +360,7 @@ export class PointerEnv {
 
             if (referredPointerLike instanceof PointerEnv) {
                 const referredEnv = referredPointerLike;
-                referredEnv.locate(options);
-                const prev = referredEnv.located;
+                const prev = this.locateReferred(referredEnv, options);
                 if (!prev) {
                     // console.warn(`Not located ${this.seriesPrev.pointer.text()}`);
                     return null;
@@ -589,8 +605,7 @@ export class PointerEnv {
 
                 // Assuming no prependedLawRef
 
-                if (this.namingParent) this.namingParent.locate(options);
-                const prev = this.namingParent?.located;
+                const prev = this.namingParent && this.locateReferred(this.namingParent, options);
 
                 if (prev) {
 
@@ -674,8 +689,7 @@ export class PointerEnv {
                 } else {
                     // e.g. "第二条"
 
-                    if (this.namingParent) this.namingParent.locate(options);
-                    const prev = this.namingParent?.located;
+                    const prev = this.namingParent && this.locateReferred(this.namingParent, options);
 
                     if (prev?.type === "external") {
                         // e.g. "行政手続法第二条" -> "第三条"
