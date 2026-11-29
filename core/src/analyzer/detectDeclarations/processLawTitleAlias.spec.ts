@@ -40,6 +40,12 @@ const pfsOf = (analysis: Analysis) => (
         }))
 );
 
+const lawTitleMessagesOf = (analysis: Analysis) => (
+    analysis.errors
+        .map(e => e.message)
+        .filter(m => m.startsWith("processLawTitleAlias:") || m.startsWith("processLawTitleBeforePointerRanges:"))
+);
+
 const lawRefsOf = (analysis: Analysis) => (
     analysis.sentenceEnvs
         .flatMap(sentenceEnv => (findELs(sentenceEnv.el, isLawRef) as ____LawRef[]))
@@ -90,6 +96,9 @@ describe("Test processLawTitleAlias", () => {
             { name: "第二十一号", targetScope: "external", targetLawNum: "昭和二十三年法律第二十五号" },
             { name: "第三条", targetScope: "external", targetLawNum: "昭和二十三年法律第二十五号" },
         ]);
+
+        // The link by a law title without LawNum is recorded, since it is a guess from the law title.
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), ["processLawTitleAlias: 法令番号のない法令名「金融商品取引法」を、法令の一覧の題名から、法令番号「昭和二十三年法律第二十五号」の法令に結び付けました。"]);
     });
 
     it("Success case: law title without LawNum and an alias with a scope", async () => {
@@ -150,6 +159,8 @@ describe("Test processLawTitleAlias", () => {
             pfsOf(analysis).filter(pf => pf.name === "第七十一条の二"),
             [{ name: "第七十一条の二", targetScope: "external", targetLawNum: "昭和二十五年法律第百三十一号" }],
         );
+
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), ["processLawTitleAlias: 法令番号のない法令名「電波法」を、同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称から、法令番号「昭和二十五年法律第百三十一号」の法令に結び付けました。"]);
     });
 
     it("Success case: law title with LawNum is handled by processLawRef, not by processLawTitleAlias", async () => {
@@ -169,6 +180,9 @@ describe("Test processLawTitleAlias", () => {
             pfsOf(analysis).filter(pf => pf.name === "第五条"),
             [{ name: "第五条", targetScope: "external", targetLawNum: "昭和二十五年法律第百三十一号" }],
         );
+
+        // Not a reference by a law title without LawNum.
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
     });
 
     it("Success case: definition of a law title in a name list", async () => {
@@ -239,6 +253,11 @@ describe("Test processLawTitleAlias", () => {
                 { name: "第二条", targetScope: "external", targetLawNum: "昭和三十三年政令第三百七号" },
             ],
         );
+
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), [
+            "processLawTitleAlias: 法令番号のない法令名「電波法関係手数料令」を、法令の一覧の題名から、法令番号「昭和三十三年政令第三百七号」の法令に結び付けました。",
+            "processLawTitleAlias: 法令番号のない法令名「電波法」を、同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称から、法令番号「昭和二十五年法律第百三十一号」の法令に結び付けました。",
+        ]);
     });
 
     it("Success case: head of a name list for orders based on a law other than the superior law is not accepted", async () => {
@@ -274,6 +293,7 @@ describe("Test processLawTitleAlias", () => {
         );
 
         assert.deepStrictEqual(lawRefsOf(analysis), []);
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
     });
 
     it("Success case: text preceding law title is not checked", async () => {
@@ -328,5 +348,173 @@ describe("Test processLawTitleAlias", () => {
             declarationsOf(analysis, "法").map(d => [d.type, d.value?.isCandidate === false && d.value.text]),
             [["LawTitle", "昭和二十三年法律第二十五号"]],
         );
+    });
+});
+
+describe("Test processLawTitleBeforePointerRanges", () => {
+
+    it("Success case: law title without LawNum immediately followed by PointerRanges (resolved by the law list)", async () => {
+
+        const lawtext = `\
+地方検察庁支部設置規則
+（昭和二十二年司法省令第四十二号）
+
+検察庁法第二条第四項の規定により、別表上欄記載の各地方裁判所支部に対応して別表下欄記載の各地方検察庁支部をそれぞれ設置する。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // Only the law title is wrapped by the LawRef (no declaration).
+        assert.deepStrictEqual(lawRefsOf(analysis), [
+            {
+                text: "検察庁法",
+                suggestedLawTitle: "検察庁法",
+                lawNum: "昭和二十二年法律第六十一号",
+            },
+        ]);
+
+        assert.deepStrictEqual(pfsOf(analysis), [
+            { name: "第二条", targetScope: "external", targetLawNum: "昭和二十二年法律第六十一号" },
+            { name: "第四項", targetScope: "external", targetLawNum: "昭和二十二年法律第六十一号" },
+        ]);
+
+        // The link by a law title without LawNum is recorded, since it is a guess from the law title.
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), ["processLawTitleBeforePointerRanges: 法令番号のない法令名「検察庁法」を、法令の一覧の題名から、法令番号「昭和二十二年法律第六十一号」の法令に結び付けました。"]);
+    });
+
+    it("Success case: law title in the middle of a text and in parentheses", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　次に掲げる地方警務官（警察法第五十六条第一項に規定する地方警務官をいう。）を除く。
+
+第二条　当該第一種贈与認定個人事業者の相続人又は民法第九百五十一条の法人は、報告書を提出しなければならない。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).map(({ text, lawNum }) => [text, lawNum]),
+            [
+                ["警察法", "昭和二十九年法律第百六十二号"],
+                ["民法", "明治二十九年法律第八十九号"],
+            ],
+        );
+
+        assert.deepStrictEqual(pfsOf(analysis), [
+            { name: "第五十六条", targetScope: "external", targetLawNum: "昭和二十九年法律第百六十二号" },
+            { name: "第一項", targetScope: "external", targetLawNum: "昭和二十九年法律第百六十二号" },
+            { name: "第九百五十一条", targetScope: "external", targetLawNum: "明治二十九年法律第八十九号" },
+        ]);
+    });
+
+    it("Success case: longest law title is chosen (in parentheses in PointerRanges)", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+教育職員免許法施行法施行規則
+（昭和二十九年文部省令第二十七号）
+
+第二条　施行法第二条第二項に規定する教科については、次の表の基準に基いて定めなければならない。
+
+  :table-struct:
+    * - 第一欄
+      - 第二欄
+    * - 第二十五号（学校教育法施行規則第百二条の場合に限る。）
+      - 成績良好な旨の出身学校長又は実務証明責任者の証明のある教科
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "学校教育法施行規則", not "学校教育法".
+        // The parentheses including the law title are inside the PointerRanges "第二十五号（…）".
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).map(({ text, lawNum }) => [text, lawNum]),
+            [["学校教育法施行規則", "昭和二十二年文部省令第十一号"]],
+        );
+
+        // (The nested PointerRanges is also included in pointerRangesList, so the PF's are deduplicated.)
+        assert.deepStrictEqual(
+            [...new Set(pfsOf(analysis).filter(pf => pf.name === "第百二条").map(pf => JSON.stringify(pf)))].map(pf => JSON.parse(pf)),
+            [{ name: "第百二条", targetScope: "external", targetLawNum: "昭和二十二年文部省令第十一号" }],
+        );
+    });
+
+    it("Success case: law title declared with LawNum is kept as VarRef", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+地方自治法施行令
+（昭和二十二年政令第十六号）
+
+:enact-statement:内閣は、地方自治法（昭和二十二年法律第六十七号）の規定に基き、この政令を制定する。
+
+第一条　地方自治法第百八十条の四第二項の規定により
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "地方自治法" in Article 1 is already a VarRef referring to the declaration in the enact statement,
+        // and is not processed by processLawTitleBeforePointerRanges.
+        assert.deepStrictEqual(
+            analysis.variableReferences.map(v => v.attr.refName),
+            ["地方自治法"],
+        );
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).map(({ text, lawNum }) => [text, lawNum]),
+            [["地方自治法（昭和二十二年法律第六十七号）", "昭和二十二年法律第六十七号"]],
+        );
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第百八十条の四"),
+            [{ name: "第百八十条の四", targetScope: "external", targetLawNum: "昭和二十二年法律第六十七号" }],
+        );
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
+    });
+
+    it("Success case: law title referred with LawNum after the reference", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　検察庁法第二条第四項の規定により
+
+第二条　検察庁法（昭和二十二年法律第六十一号）第二条の規定による
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // Out of the scope of the declaration in Article 2 (not a VarRef), and resolved by the LawRef with LawNum.
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第四項"),
+            [{ name: "第四項", targetScope: "external", targetLawNum: "昭和二十二年法律第六十一号" }],
+        );
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), ["processLawTitleBeforePointerRanges: 法令番号のない法令名「検察庁法」を、同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称から、法令番号「昭和二十二年法律第六十一号」の法令に結び付けました。"]);
+    });
+
+    it("Success case: ambiguous law title is not linked", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　集落地域整備法施行規則第一条の規定により
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "集落地域整備法施行規則" matches multiple laws in the law list
+        assert.deepStrictEqual(lawRefsOf(analysis), []);
+        // Since the law title is not linked, "第一条" falls back to this law's Article 1 (internal).
+        // This is the current behavior described in the issue "unresolved law name falls back to internal",
+        // and to be changed (to be unresolved) when the issue is fixed.
+        assert.deepStrictEqual(
+            pfsOf(analysis),
+            [{ name: "第一条", targetScope: "internal", targetLawNum: undefined }],
+        );
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
+    });
+
+    it("Success case: alias declared with LawNum is not used out of its scope", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　配偶者が受給権を有している受給権者（経過措置政令第二十五条各号に掲げる給付を受ける権利を有する者を除く。）にあつては、届書を提出しなければならない。
+
+第二条　国民年金法等の一部を改正する法律の施行に伴う経過措置に関する政令（昭和六十一年政令第五十四号。以下「経過措置政令」という。）第八十四条第三項の規定に該当するに至つたときは、十日以内に届け出なければならない。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "経過措置政令" in Article 1 is out of the scope of the alias declared in Article 2
+        // (and is not a title in the law list), so it is not linked.
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第二十五条"),
+            [{ name: "第二十五条", targetScope: undefined, targetLawNum: undefined }],
+        );
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
     });
 });

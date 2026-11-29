@@ -10,7 +10,7 @@ import type { WithErrorValue } from "../../parser/std/util.ts";
 import type { SentenceChildEL } from "../../node/cst/inline.ts";
 import { ErrorMessage } from "../../parser/cst/error.ts";
 import type { SentenceEnv, SentenceTextRange } from "../../node/container/sentenceEnv.ts";
-import { isSentenceText, toSentenceTextRanges } from "../../node/container/sentenceEnv.ts";
+import { isSentenceText, sentenceTextRangeContains, toSentenceTextRanges } from "../../node/container/sentenceEnv.ts";
 import { isIgnoreAnalysis } from "../common/index.ts";
 import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
 import getScope from "../pointerEnvs/getScope.ts";
@@ -163,22 +163,6 @@ export const matchVariableReferences = (
 
 };
 
-
-const posLt = (
-    a: { sentenceIndex: number, textOffset: number },
-    b: { sentenceIndex: number, textOffset: number },
-): boolean => (
-    (a.sentenceIndex < b.sentenceIndex)
-    || (
-        (a.sentenceIndex === b.sentenceIndex)
-        && (a.textOffset < b.textOffset)
-    )
-);
-
-const sentenceTextRangeContains = (
-    outer: SentenceTextRange,
-    inner: SentenceTextRange,
-): boolean => !posLt(inner.start, outer.start) && !posLt(outer.end, inner.end);
 
 const declarationScopeContains = (
     declaration: ____Declaration,

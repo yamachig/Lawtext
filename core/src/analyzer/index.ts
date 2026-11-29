@@ -6,6 +6,7 @@ import type { ____VarRef } from "../node/el/controls/varRef.ts";
 import type * as std from "../law/std/index.ts";
 import type { ErrorMessage } from "../parser/cst/error.ts";
 import detectDeclarations from "./detectDeclarations/index.ts";
+import { processLawTitleBeforePointerRanges } from "./detectDeclarations/processLawTitleAlias.ts";
 import type { ____PointerRanges } from "../node/el/controls/index.ts";
 import type { PointerEnvsStruct } from "./pointerEnvs/getPointerEnvs.ts";
 import getPointerEnvs from "./pointerEnvs/getPointerEnvs.ts";
@@ -103,6 +104,26 @@ export const analyze = async (options: AnalyzeOptions): Promise<Analysis> => {
     const detectVariableReferencesResult = detectVariableReferences(sentenceEnvsStruct, declarations, lawRefByDeclarationID, pointerEnvsStruct);
     const variableReferences = detectVariableReferencesResult.value.varRefs;
     errors.push(...detectVariableReferencesResult.errors);
+
+    // Law titles without LawNum immediately followed by PointerRanges (e.g. "検察庁法第二条第四項").
+    // This is processed after detectVariableReferences, so that the names declared in the law
+    // (including law titles declared with LawNum) are kept as VarRef's and are not processed here.
+    {
+        const result = processLawTitleBeforePointerRanges(
+            sentenceEnvsStruct,
+            declarations,
+            detectDeclarationsResult.value.lawRefs,
+            lawNumsByLawTitle,
+            lawTitleByLawNum,
+        );
+        errors.push(...result.errors);
+        for (const { lawRef, sentenceEnv } of result.value) {
+            sentenceEnv.addPointerLike({
+                textRange: sentenceEnv.textRageOfEL(lawRef),
+                pointerLike: lawRef,
+            });
+        }
+    }
 
     // Locate remaining PointerRanges. This time, the remaining PointerRanges are located considering LawRef's and VarRef's for laws.
     for (const pointerRanges of pointerEnvsStruct.pointerRangesList) {

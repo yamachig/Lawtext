@@ -154,6 +154,7 @@ export const detectDeclarations = (
 ): WithErrorValue<{
     declarations: Declarations,
     lawRefByDeclarationID: Map<string, ____LawRef>,
+    lawRefs: ____LawRef[],
 }> => {
 
     const declarations = new Declarations();
@@ -180,7 +181,7 @@ export const detectDeclarations = (
     }
 
     {
-        const result = processLawTitleAlias(sentenceEnvsStruct, declarations, lawRefs, lawNumsByLawTitle);
+        const result = processLawTitleAlias(sentenceEnvsStruct, declarations, lawRefs, lawNumsByLawTitle, lawTitleByLawNum);
         errors.push(...result.errors);
         for (const { lawRef, declarationID, sentenceEnv } of result.value) {
             lawRefByDeclarationID.set(declarationID, lawRef);
@@ -196,7 +197,7 @@ export const detectDeclarations = (
         errors.push(...result.errors);
         for (const declaration of result.value.toAddDeclarations) declarations.add(declaration);
     }
-    return { value: { declarations, lawRefByDeclarationID }, errors };
+    return { value: { declarations, lawRefByDeclarationID, lawRefs }, errors };
 };
 
 export default detectDeclarations;

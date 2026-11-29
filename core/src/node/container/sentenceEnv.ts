@@ -19,6 +19,22 @@ export interface SentenceTextRange {
     end: SentenceTextPos, // half open
 }
 
+export const sentenceTextPosLt = (
+    a: SentenceTextPos,
+    b: SentenceTextPos,
+): boolean => (
+    (a.sentenceIndex < b.sentenceIndex)
+    || (
+        (a.sentenceIndex === b.sentenceIndex)
+        && (a.textOffset < b.textOffset)
+    )
+);
+
+export const sentenceTextRangeContains = (
+    outer: SentenceTextRange,
+    inner: SentenceTextRange,
+): boolean => !sentenceTextPosLt(inner.start, outer.start) && !sentenceTextPosLt(outer.end, inner.end);
+
 const pushRange = (ranges: SentenceTextRange[], ...rangesToAdd: SentenceTextRange[]) => {
     for (const range of rangesToAdd) {
         if (ranges.length === 0) {

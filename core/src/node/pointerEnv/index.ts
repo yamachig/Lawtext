@@ -5,7 +5,7 @@ import type { Container } from "../container/index.ts";
 import { getContainerType, ContainerType } from "../container/index.ts";
 import type { PointerLike, SentenceEnv } from "../container/sentenceEnv.ts";
 import type { SentenceTextRange } from "../container/sentenceEnv.ts";
-import { enumerateSentenceTexts } from "../container/sentenceEnv.ts";
+import { enumerateSentenceTexts, sentenceTextPosLt as posLt } from "../container/sentenceEnv.ts";
 import { EL } from "../el/index.ts";
 import type { ____Declaration, ____PF, ____Pointer } from "../el/controls/index.ts";
 import { ____LawRef, ____VarRef, __Parentheses } from "../el/controls/index.ts";
@@ -40,17 +40,6 @@ export interface LocateOptions {
     declarations: Map<string, ____Declaration>,
     lawRefByDeclarationID: Map<string, ____LawRef>,
 }
-
-const posLt = (
-    a: { sentenceIndex: number, textOffset: number },
-    b: { sentenceIndex: number, textOffset: number },
-): boolean => (
-    (a.sentenceIndex < b.sentenceIndex)
-    || (
-        (a.sentenceIndex === b.sentenceIndex)
-        && (a.textOffset < b.textOffset)
-    )
-);
 
 const overlapsSentenceTextRange = (
     sentenceIndex: number,
