@@ -110,6 +110,19 @@ export const isAmendSupplProvision = (el: std.SupplProvision): boolean => {
     return Boolean(el.attr.AmendLawNum);
 };
 
+export const withoutAmendSupplProvisions = (law: std.Law): std.Law => {
+    const lawBody = law.children.find(std.isLawBody);
+    if (!lawBody) return law;
+    const filteredChildren = lawBody.children.filter(c => !(std.isSupplProvision(c) && isAmendSupplProvision(c)));
+    if (filteredChildren.length === lawBody.children.length) return law;
+    const newLawBody = std.newStdEL("LawBody", lawBody.attr, filteredChildren);
+    return std.newStdEL(
+        "Law",
+        law.attr,
+        law.children.map(c => c === lawBody ? newLawBody : c),
+    );
+};
+
 export const getAmendSupplProvisionGroups = (lawBodyChildren: std.LawBody["children"]): Map<std.SupplProvision, std.SupplProvision[]> => {
     const groups = new Map<std.SupplProvision, std.SupplProvision[]>();
     let currentGroup: std.SupplProvision[] | null = null;

@@ -16,6 +16,7 @@ import FigDataManager from "./renderer/common/docx/FigDataManager.ts";
 import { getPdfjs } from "./renderer/common/docx/getPdfjs.js";
 import type { WithControlEl } from "./node/el/elToXML.ts";
 import { analysisControlElFilter } from "./node/el/controls/index.ts";
+import { withoutAmendSupplProvisions } from "./renderer/rules/law.tsx";
 
 export { configurePdfjs } from "./renderer/common/docx/getPdfjs.js";
 export type { PdfjsModule, PdfjsOptions } from "./renderer/common/docx/getPdfjs.js";
@@ -31,6 +32,7 @@ export interface RunArgs {
     format: boolean;
     control: (typeof controlChoices)[number];
     figpdf: (typeof figPDFTypes)[number],
+    includeAmendSupplProvisions: boolean,
 }
 
 export const runHelp = `\
@@ -46,6 +48,9 @@ options:
     figpdf: "srcText" | "embed" | "render" | "embedAndRender" [default: "embed"]
         # (Only applicable for the combination of \`elaws\` input and \`docx\` output.)
         # Specify how to process embedded PDF files.
+    includeAmendSupplProvisions: boolean [default: true]
+        # If false, remove the amendment supplementary provisions
+        # (\`SupplProvision\` elements with \`AmendLawNum\`) before analysis and output.
     analyze: boolean [default: false]
         # If true, conduct the analysis process.
     format: boolean [default: false]
@@ -84,6 +89,7 @@ export const run = async (args: RunArgs) => {
         analyze = false,
         format = false,
         control = "none",
+        includeAmendSupplProvisions = true,
     } = args;
 
     let withControlEl: WithControlEl;
@@ -104,6 +110,7 @@ export const run = async (args: RunArgs) => {
         const lawData = await fetchLawData(input.elaws, { includeAttachedFileContent: needsFig });
 
         law = xmlToEL(lawData.xml) as std.Law;
+        if (!includeAmendSupplProvisions) law = withoutAmendSupplProvisions(law);
         if (needsFig) {
             if (figpdf === "render" || figpdf === "embedAndRender") {
                 try {
@@ -140,6 +147,10 @@ If you are using the Lawtext CLI prebuilt: As the current limitation of the preb
             throw e;
         }
     } else { throw assertNever(input); }
+
+    if (!includeAmendSupplProvisions) {
+        law = withoutAmendSupplProvisions(law);
+    }
 
     if (analyze) {
         const analysis = await analyzeEL({ elToBeModified: law });

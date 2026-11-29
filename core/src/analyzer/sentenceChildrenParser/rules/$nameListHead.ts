@@ -3,7 +3,8 @@ import { __Text, ____PointerRanges } from "../../../node/el/controls/index.ts";
 import factory from "../factory.ts";
 import type { WithErrorRule } from "../util.ts";
 
-const reAfterScope = /(?:の規定)?/;
+const reInferiorOrder = /(?:に基づく命令)?/;
+const reAfterScope = new RegExp(`${reInferiorOrder.source}(?:の規定)?`);
 const reAfterInferior = /(?:において|中(?:の)?|の|における)(?:(?:使用する)?用語は)?(?:解釈に(?:関して|ついて)は)?(?:、)?/;
 const reAfterImport = /(?:において|で)使用する用語の例による(?:ほか|外)(?:、)?/;
 const reNameRef = /(?:次|左)(?:の各号)?に掲げる用語(?:の意義|の定義)?は(?:、)?/;
@@ -13,9 +14,9 @@ const reDefRef = /(?:それぞれ)?(?:次|左|当該各号)(?:の各号)?(?:に|
 const reCombinedWithoutInferiorIncludingImport = new RegExp(`^${reAfterScope.source}${reAfterInferior.source}(?:(.*?)${reAfterImport.source})?(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);
 
 const reCombinedBeforeInferior = new RegExp(`^${reAfterScope.source}(?:又は)$`);
-const reCombinedAfterInferiorIncludingImport = new RegExp(`^(?:の規定)?${reAfterInferior.source}(?:(.*?)${reAfterImport.source})?(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);
+const reCombinedAfterInferiorIncludingImport = new RegExp(`^${reAfterScope.source}${reAfterInferior.source}(?:(.*?)${reAfterImport.source})?(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);
 
-const reCombinedAfterInferiorBeforeImport = new RegExp(`^(?:の規定)?${reAfterInferior.source}(.*)$`);
+const reCombinedAfterInferiorBeforeImport = new RegExp(`^${reAfterScope.source}${reAfterInferior.source}(.*)$`);
 
 const reCombinedBeforeImportWithoutInferior = new RegExp(`^${reAfterScope.source}${reAfterInferior.source}(.*)$`);
 const reCombinedAfterImport = new RegExp(`^(.*)?${reAfterImport.source}(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);

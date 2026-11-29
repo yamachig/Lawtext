@@ -116,15 +116,6 @@ describe("Test $nameListHead", () => {
                                         name: "この法律"
                                     },
                                     children: ["この法律"]
-                                },
-                                {
-                                    tag: "____PF",
-                                    attr: {
-                                        relPos: "NAMED",
-                                        targetType: "INFERIOR",
-                                        name: "に基づく命令"
-                                    },
-                                    children: ["に基づく命令"]
                                 }
                             ]
                         }
@@ -199,15 +190,6 @@ describe("Test $nameListHead", () => {
                                         name: "この法律"
                                     },
                                     children: ["この法律"]
-                                },
-                                {
-                                    tag: "____PF",
-                                    attr: {
-                                        relPos: "NAMED",
-                                        targetType: "INFERIOR",
-                                        name: "に基づく命令"
-                                    },
-                                    children: ["に基づく命令"]
                                 }
                             ]
                         }

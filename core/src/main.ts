@@ -24,6 +24,7 @@ export interface RunCLIArgs {
     analyze: boolean;
     format: boolean;
     control: (typeof lawtext.controlChoices)[number];
+    amendsuppl: boolean;
 }
 
 export const defaultRunCLIArgs = {
@@ -37,6 +38,7 @@ export const defaultRunCLIArgs = {
     analyze: false,
     format: false,
     control: "none" as const,
+    amendsuppl: true,
 };
 
 export const runCLI = async (args: RunCLIArgs) => {
@@ -51,6 +53,7 @@ export const runCLI = async (args: RunCLIArgs) => {
         analyze,
         format,
         control,
+        amendsuppl,
     } = {
         ...defaultRunCLIArgs,
         ...args,
@@ -143,6 +146,7 @@ export const runCLI = async (args: RunCLIArgs) => {
         analyze,
         format,
         control,
+        includeAmendSupplProvisions: amendsuppl,
     });
 
 
@@ -260,6 +264,12 @@ export const main = async (): Promise<void> => {
             choices: lawtext.controlChoices,
             default: defaultRunCLIArgs.control,
             description: "Which control elements to emit in XML or JSON output. \"all\": all control elements with all attributes. \"analysis\": only the control elements representing the analysis results (____Declaration, ____VarRef, ____LawRef and ____PF) with limited attributes.",
+        })
+        .option("amendsuppl", {
+            alias: "as",
+            type: "boolean",
+            default: defaultRunCLIArgs.amendsuppl,
+            description: "Whether to include the amendment supplementary provisions (`SupplProvision` with `AmendLawNum`). Set \"--no-amendsuppl\" to remove them.",
         })
         .help();
 

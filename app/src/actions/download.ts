@@ -9,7 +9,7 @@ import { getLawTitleWithNum } from "../law_util.ts";
 import { newStdEL } from "lawtext/dist/src/law/std/index.js";
 import { analysisControlElFilter } from "lawtext/dist/src/node/el/controls/index.js";
 import type { LawData } from "../lawdata/common.ts";
-import { isAmendSupplProvision } from "lawtext/dist/src/renderer/rules/law.js";
+import { withoutAmendSupplProvisions } from "lawtext/dist/src/renderer/rules/law.js";
 
 
 interface SelectionRange {
@@ -207,19 +207,6 @@ const getLawRange = (origLaw: EL, range: SelectionRange) => {
     }
 
     return law;
-};
-
-export const withoutAmendSupplProvisions = (law: std.Law): std.Law => {
-    const lawBody = law.children.find(std.isLawBody);
-    if (!lawBody) return law;
-    const filteredChildren = lawBody.children.filter(c => !(std.isSupplProvision(c) && isAmendSupplProvision(c)));
-    if (filteredChildren.length === lawBody.children.length) return law;
-    const newLawBody = newStdEL("LawBody", lawBody.attr, filteredChildren);
-    return newStdEL(
-        "Law",
-        law.attr,
-        law.children.map(c => c === lawBody ? newLawBody : c),
-    );
 };
 
 export const downloadDocx = async (options: {

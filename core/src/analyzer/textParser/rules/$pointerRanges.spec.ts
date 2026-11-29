@@ -1275,15 +1275,6 @@ describe("Test $pointerRanges", () => {
                                     },
                                     children: ["この法律"],
                                 },
-                                {
-                                    tag: "____PF",
-                                    attr: {
-                                        relPos: "NAMED",
-                                        targetType: "INFERIOR",
-                                        name: "に基づく命令",
-                                    },
-                                    children: ["に基づく命令"],
-                                },
                             ],
                         },
                     ],

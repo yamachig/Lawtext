@@ -1998,15 +1998,6 @@ describe("Test detectDeclarations", () => {
                                                                                             },
                                                                                             children: ["この法律"],
                                                                                         },
-                                                                                        {
-                                                                                            tag: "____PF",
-                                                                                            attr: {
-                                                                                                relPos: "NAMED",
-                                                                                                targetType: "INFERIOR",
-                                                                                                name: "に基づく命令",
-                                                                                            },
-                                                                                            children: ["に基づく命令"],
-                                                                                        },
                                                                                     ],
                                                                                 },
                                                                             ],
@@ -2016,7 +2007,7 @@ describe("Test detectDeclarations", () => {
                                                                 {
                                                                     tag: "__Text",
                                                                     attr: {},
-                                                                    children: ["の規定の解釈に関しては、次の定義に従うものとする。"],
+                                                                    children: ["に基づく命令の規定の解釈に関しては、次の定義に従うものとする。"],
                                                                 },
                                                             ],
                                                         },
@@ -3747,15 +3738,6 @@ describe("Test detectDeclarations", () => {
                                                                                                     },
                                                                                                     children: ["この法律"],
                                                                                                 },
-                                                                                                {
-                                                                                                    tag: "____PF",
-                                                                                                    attr: {
-                                                                                                        relPos: "NAMED",
-                                                                                                        targetType: "INFERIOR",
-                                                                                                        name: "に基づく命令",
-                                                                                                    },
-                                                                                                    children: ["に基づく命令"],
-                                                                                                },
                                                                                             ],
                                                                                         },
                                                                                     ],
@@ -3765,7 +3747,7 @@ describe("Test detectDeclarations", () => {
                                                                         {
                                                                             tag: "__Text",
                                                                             attr: {},
-                                                                            children: ["の規定の解釈に関しては、次の定義に従うものとする。"],
+                                                                            children: ["に基づく命令の規定の解釈に関しては、次の定義に従うものとする。"],
                                                                         },
                                                                     ],
                                                                 },

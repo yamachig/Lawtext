@@ -35,7 +35,7 @@ export type PointerTargetType = (
     | "MAINPART" // e.g. "本文"
     | "PROVISO" // e.g. "ただし書"
     | "SUBITEM" // Subitem1, Subitem2, Subitem3, ...
-    | "INFERIOR" // e.g. "の規定に基づく命令"
+    // | "INFERIOR" // e.g. "の規定に基づく命令"
 );
 
 export interface PFOptions {
