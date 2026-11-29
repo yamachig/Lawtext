@@ -242,8 +242,6 @@ export const processLawRef = (
 
             if (pointerRanges) getScope({ pointerRangesToBeModified: pointerRanges, pointerEnvsStruct });
 
-            const aliasName = nameSquareParentheses.content.text();
-
             const followingStartPos = following ? {
                 sentenceIndex: sentenceEnv.index,
                 textOffset: sentenceEnv.textRageOfEL(nameSquareParentheses)?.[1] ?? 0,
@@ -277,6 +275,11 @@ export const processLawRef = (
                 continue;
             }
 
+            // The name is the sentence text in the name range (excluding Rt of a Ruby),
+            // which is consistent with nameSentenceTextRange and the VarRef matching.
+            // (e.g. "（昭和三十七年法律第百五十号。以下「激<Ruby>甚<Rt>じん</Rt></Ruby>災害法」という。）" -> "激甚災害法")
+            const aliasName = sentenceEnv.text.slice(...aliasNameTextRange);
+
             const nameSentenceTextRange: SentenceTextRange = {
                 start: {
                     sentenceIndex: sentenceEnv.index,
@@ -302,7 +305,7 @@ export const processLawRef = (
                 scope: scope,
                 nameSentenceTextRange,
                 range: nameSquareParentheses.content.range,
-                children: [aliasName],
+                children: [...nameSquareParentheses.content.children] as (string | std.Ruby | std.Sup | std.Sub | std.__EL)[],
             });
             declarations.push(declaration);
 

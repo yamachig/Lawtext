@@ -52,7 +52,13 @@ describe("Test detectDeclarations", () => {
                     scope: "[]",
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":36},\"end\":{\"sentenceIndex\":0,\"textOffset\":38}}",
                 },
-                children: ["命令"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["命令"],
+                    },
+                ],
             },
         ];
         const expectedErrorMessages: string[] = ["No scope found"];
@@ -175,7 +181,13 @@ describe("Test detectDeclarations", () => {
                                                                         nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":36},\"end\":{\"sentenceIndex\":0,\"textOffset\":38}}",
                                                                         value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":0},\"end\":{\"sentenceIndex\":0,\"textOffset\":24}}}",
                                                                     },
-                                                                    children: ["命令"],
+                                                                    children: [
+                                                                        {
+                                                                            tag: "__Text",
+                                                                            attr: {},
+                                                                            children: ["命令"],
+                                                                        },
+                                                                    ],
                                                                 },
                                                             ],
                                                         },
@@ -274,7 +286,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":43},\"end\":{\"sentenceIndex\":0,\"textOffset\":49}}",
                     value: "{\"isCandidate\":false,\"text\":\"平成二十六年法律第六十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":26},\"end\":{\"sentenceIndex\":0,\"textOffset\":39}}}",
                 },
-                children: ["通則法改正法"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["通則法改正法"],
+                    },
+                ],
             },
         ] ;
         const expectedErrorMessages: string[] = ["Could not find lawTitleLength"];
@@ -394,7 +412,13 @@ describe("Test detectDeclarations", () => {
                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":43},\"end\":{\"sentenceIndex\":0,\"textOffset\":49}}",
                                                                                 value: "{\"isCandidate\":false,\"text\":\"平成二十六年法律第六十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":26},\"end\":{\"sentenceIndex\":0,\"textOffset\":39}}}",
                                                                             },
-                                                                            children: ["通則法改正法"],
+                                                                            children: [
+                                                                                {
+                                                                                    tag: "__Text",
+                                                                                    attr: {},
+                                                                                    children: ["通則法改正法"],
+                                                                                },
+                                                                            ],
                                                                         },
                                                                     ],
                                                                 },
@@ -816,7 +840,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":48},\"end\":{\"sentenceIndex\":2,\"textOffset\":50}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":0},\"end\":{\"sentenceIndex\":2,\"textOffset\":47}}}",
                 },
-                children: ["規則"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["規則"],
+                    },
+                ],
             },
         ]
           ;
@@ -1103,7 +1133,13 @@ describe("Test detectDeclarations", () => {
                                                                                                                         nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":48},\"end\":{\"sentenceIndex\":2,\"textOffset\":50}}",
                                                                                                                         value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":0},\"end\":{\"sentenceIndex\":2,\"textOffset\":47}}}",
                                                                                                                     },
-                                                                                                                    children: ["規則"],
+                                                                                                                    children: [
+                                                                                                                        {
+                                                                                                                            tag: "__Text",
+                                                                                                                            attr: {},
+                                                                                                                            children: ["規則"],
+                                                                                                                        },
+                                                                                                                    ],
                                                                                                                 },
                                                                                                             ],
                                                                                                         },
@@ -1269,7 +1305,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":1},\"end\":{\"sentenceIndex\":2,\"textOffset\":8}}",
                     value: "{\"isCandidate\":false,\"text\":\"一の臨床研究の計画書（以下「研究計画書」という。）に基づき複数の実施医療機関において実施される臨床研究\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":12},\"end\":{\"sentenceIndex\":2,\"textOffset\":63}}}",
                 },
-                children: ["多施設共同研究"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["多施設共同研究"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -1281,7 +1323,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":7}}",
                     value: "{\"isCandidate\":false,\"text\":\"臨床研究が実施される医療機関\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":11},\"end\":{\"sentenceIndex\":1,\"textOffset\":25}}}",
                 },
-                children: ["実施医療機関"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["実施医療機関"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -1293,7 +1341,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":26},\"end\":{\"sentenceIndex\":2,\"textOffset\":31}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":0},\"end\":{\"sentenceIndex\":2,\"textOffset\":25}}}",
                 },
-                children: ["研究計画書"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["研究計画書"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -1305,7 +1359,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":38},\"end\":{\"sentenceIndex\":0,\"textOffset\":39}}",
                     value: "{\"isCandidate\":false,\"text\":\"平成二十九年法律第十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":22},\"end\":{\"sentenceIndex\":0,\"textOffset\":34}}}",
                 },
-                children: ["法"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["法"],
+                    },
+                ],
             },
         ];
 
@@ -1506,7 +1566,13 @@ describe("Test detectDeclarations", () => {
                                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":38},\"end\":{\"sentenceIndex\":0,\"textOffset\":39}}",
                                                                                                                 value: "{\"isCandidate\":false,\"text\":\"平成二十九年法律第十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":22},\"end\":{\"sentenceIndex\":0,\"textOffset\":34}}}",
                                                                                                             },
-                                                                                                            children: ["法"],
+                                                                                                            children: [
+                                                                                                                {
+                                                                                                                    tag: "__Text",
+                                                                                                                    attr: {},
+                                                                                                                    children: ["法"],
+                                                                                                                },
+                                                                                                            ],
                                                                                                         },
                                                                                                     ],
                                                                                                 },
@@ -1595,7 +1661,13 @@ describe("Test detectDeclarations", () => {
                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":7}}",
                                                                                                 value: "{\"isCandidate\":false,\"text\":\"臨床研究が実施される医療機関\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":11},\"end\":{\"sentenceIndex\":1,\"textOffset\":25}}}",
                                                                                             },
-                                                                                            children: ["実施医療機関"],
+                                                                                            children: [
+                                                                                                {
+                                                                                                    tag: "__Text",
+                                                                                                    attr: {},
+                                                                                                    children: ["実施医療機関"],
+                                                                                                },
+                                                                                            ],
                                                                                         },
                                                                                     ],
                                                                                 },
@@ -1668,7 +1740,13 @@ describe("Test detectDeclarations", () => {
                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":1},\"end\":{\"sentenceIndex\":2,\"textOffset\":8}}",
                                                                                                 value: "{\"isCandidate\":false,\"text\":\"一の臨床研究の計画書（以下「研究計画書」という。）に基づき複数の実施医療機関において実施される臨床研究\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":12},\"end\":{\"sentenceIndex\":2,\"textOffset\":63}}}",
                                                                                             },
-                                                                                            children: ["多施設共同研究"],
+                                                                                            children: [
+                                                                                                {
+                                                                                                    tag: "__Text",
+                                                                                                    attr: {},
+                                                                                                    children: ["多施設共同研究"],
+                                                                                                },
+                                                                                            ],
                                                                                         },
                                                                                     ],
                                                                                 },
@@ -1741,7 +1819,13 @@ describe("Test detectDeclarations", () => {
                                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":26},\"end\":{\"sentenceIndex\":2,\"textOffset\":31}}",
                                                                                                                 value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":0},\"end\":{\"sentenceIndex\":2,\"textOffset\":25}}}",
                                                                                                             },
-                                                                                                            children: ["研究計画書"],
+                                                                                                            children: [
+                                                                                                                {
+                                                                                                                    tag: "__Text",
+                                                                                                                    attr: {},
+                                                                                                                    children: ["研究計画書"],
+                                                                                                                },
+                                                                                                            ],
                                                                                                         },
                                                                                                     ],
                                                                                                 },
@@ -1839,7 +1923,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":1},\"end\":{\"sentenceIndex\":2,\"textOffset\":4}}",
                     value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":8},\"end\":{\"sentenceIndex\":2,\"textOffset\":28}}}",
                 },
-                children: ["無線局"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["無線局"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -1851,7 +1941,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":3}}",
                     value: "{\"isCandidate\":false,\"text\":\"三百万メガヘルツ以下の周波数の電磁波\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":7},\"end\":{\"sentenceIndex\":1,\"textOffset\":25}}}",
                 },
-                children: ["電波"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["電波"],
+                    },
+                ],
             },
         ] ;
 
@@ -2062,7 +2158,13 @@ describe("Test detectDeclarations", () => {
                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":3}}",
                                                                                                 value: "{\"isCandidate\":false,\"text\":\"三百万メガヘルツ以下の周波数の電磁波\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":7},\"end\":{\"sentenceIndex\":1,\"textOffset\":25}}}",
                                                                                             },
-                                                                                            children: ["電波"],
+                                                                                            children: [
+                                                                                                {
+                                                                                                    tag: "__Text",
+                                                                                                    attr: {},
+                                                                                                    children: ["電波"],
+                                                                                                },
+                                                                                            ],
                                                                                         },
                                                                                     ],
                                                                                 },
@@ -2138,7 +2240,13 @@ describe("Test detectDeclarations", () => {
                                                                                                 nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":1},\"end\":{\"sentenceIndex\":2,\"textOffset\":4}}",
                                                                                                 value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":8},\"end\":{\"sentenceIndex\":2,\"textOffset\":28}}}",
                                                                                             },
-                                                                                            children: ["無線局"],
+                                                                                            children: [
+                                                                                                {
+                                                                                                    tag: "__Text",
+                                                                                                    attr: {},
+                                                                                                    children: ["無線局"],
+                                                                                                },
+                                                                                            ],
                                                                                         },
                                                                                     ],
                                                                                 },
@@ -3595,7 +3703,13 @@ describe("Test detectDeclarations", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":4}}",
                     value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":8},\"end\":{\"sentenceIndex\":1,\"textOffset\":28}}}",
                 },
-                children: ["無線局"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["無線局"],
+                    },
+                ],
             },
         ];
 
@@ -3805,7 +3919,13 @@ describe("Test detectDeclarations", () => {
                                                                                                         nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":4}}",
                                                                                                         value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":8},\"end\":{\"sentenceIndex\":1,\"textOffset\":28}}}",
                                                                                                     },
-                                                                                                    children: ["無線局"],
+                                                                                                    children: [
+                                                                                                        {
+                                                                                                            tag: "__Text",
+                                                                                                            attr: {},
+                                                                                                            children: ["無線局"],
+                                                                                                        },
+                                                                                                    ],
                                                                                                 },
                                                                                             ],
                                                                                         },
@@ -5677,5 +5797,47 @@ describe("Test detectDeclarations regression cases from actual law text", () => 
             )), 1, name);
         }
         assert.deepStrictEqual(result.errors.map(e => e.message), []);
+    });
+
+    it("concatenates the sentences of a value in a column without a separator", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+  （定義）
+第百九十六条　この章、第十二章及び第十三章において、次の各号に掲げる用語の意義は、それぞれ当該各号に定めるところによる。
+  一　住宅　個人である再生債務者が所有し、自己の居住の用に供する建物であって、その床面積の二分の一以上に相当する部分が専ら自己の居住の用に供されるものをいう。ただし、当該建物が二以上ある場合には、これらの建物のうち、再生債務者が主として居住の用に供する一の建物に限る。
+`;
+        const inputElToBeModified = parse(lawtext).value;
+        const sentenceEnvsStruct = getSentenceEnvs(inputElToBeModified);
+        const appdxPointersResult = detectPointers(inputElToBeModified);
+        const pointerEnvsStruct = getPointerEnvs({ sentenceEnvsStruct, appdxPointers: appdxPointersResult.value }).value;
+        const result = detectDeclarations(sentenceEnvsStruct, pointerEnvsStruct, await getLawTitleLength());
+
+        const declarations = result.value.declarations.values().filter(declaration => declaration.attr.name === "住宅");
+        assert.deepStrictEqual(
+            declarations.map(declaration => declaration.value),
+            [
+                {
+                    isCandidate: false,
+                    text: "個人である再生債務者が所有し、自己の居住の用に供する建物であって、その床面積の二分の一以上に相当する部分が専ら自己の居住の用に供されるものをいう。ただし、当該建物が二以上ある場合には、これらの建物のうち、再生債務者が主として居住の用に供する一の建物に限る。",
+                    sentenceTextRange: {
+                        start: { sentenceIndex: 2, textOffset: 0 },
+                        end: { sentenceIndex: 3, textOffset: 55 },
+                    },
+                },
+            ],
+        );
+
+        // The value text is the same as the text in value.sentenceTextRange.
+        const value = declarations[0].value;
+        assert(value && !value.isCandidate);
+        const { start, end } = value.sentenceTextRange;
+        const textInRange = sentenceEnvsStruct.sentenceEnvs
+            .slice(start.sentenceIndex, end.sentenceIndex + 1)
+            .map((sentenceEnv, i, list) => sentenceEnv.text.slice(
+                (i === 0) ? start.textOffset : 0,
+                (i === list.length - 1) ? end.textOffset : undefined,
+            ))
+            .join("");
+        assert.strictEqual(value.text, textInRange);
     });
 });

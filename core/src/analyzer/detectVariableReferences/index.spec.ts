@@ -49,7 +49,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":0,\"textOffset\":58},\"end\":{\"sentenceIndex\":0,\"textOffset\":62}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":0,\"textOffset\":0},\"end\":{\"sentenceIndex\":0,\"textOffset\":40}}}",
                 },
-                children: ["当事者等"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["当事者等"],
+                    },
+                ],
             },
 
         ];
@@ -155,7 +161,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":3,\"textOffset\":36},\"end\":{\"sentenceIndex\":3,\"textOffset\":38}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":3,\"textOffset\":0},\"end\":{\"sentenceIndex\":3,\"textOffset\":24}}}",
                 },
-                children: ["命令"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["命令"],
+                    },
+                ],
             },
         ];
 
@@ -244,7 +256,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":21},\"end\":{\"sentenceIndex\":1,\"textOffset\":23}}",
                     value: "{\"isCandidate\":false,\"text\":\"大正四年法律第二十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":6},\"end\":{\"sentenceIndex\":1,\"textOffset\":17}}}",
                 },
-                children: ["旧法"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["旧法"],
+                    },
+                ],
             },
         ];
 
@@ -349,7 +367,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":4}}",
                     value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":8},\"end\":{\"sentenceIndex\":1,\"textOffset\":28}}}",
                 },
-                children: ["無線局"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["無線局"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -361,7 +385,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":3,\"textOffset\":21},\"end\":{\"sentenceIndex\":3,\"textOffset\":23}}",
                     value: "{\"isCandidate\":false,\"text\":\"大正四年法律第二十六号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":3,\"textOffset\":6},\"end\":{\"sentenceIndex\":3,\"textOffset\":17}}}",
                 },
-                children: ["旧法"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["旧法"],
+                    },
+                ],
             },
         ];
 
@@ -511,7 +541,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":4,\"textOffset\":48},\"end\":{\"sentenceIndex\":4,\"textOffset\":50}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":4,\"textOffset\":0},\"end\":{\"sentenceIndex\":4,\"textOffset\":47}}}",
                 },
-                children: ["規則"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["規則"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -559,7 +595,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":8,\"textOffset\":45},\"end\":{\"sentenceIndex\":8,\"textOffset\":49}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":8,\"textOffset\":0},\"end\":{\"sentenceIndex\":8,\"textOffset\":44}}}",
                 },
-                children: ["許認可等"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["許認可等"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -569,7 +611,7 @@ describe("Test detectVariableReferences", () => {
                     name: "不利益処分",
                     scope: "[{\"start\":{\"sentenceIndex\":0,\"textOffset\":0},\"end\":{\"sentenceIndex\":30,\"textOffset\":0}}]",
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":9,\"textOffset\":0},\"end\":{\"sentenceIndex\":9,\"textOffset\":5}}",
-                    value: "{\"isCandidate\":false,\"text\":\"行政庁が、法令に基づき、特定の者を名あて人として、直接に、これに義務を課し、又はその権利を制限する処分をいう。,ただし、次のいずれかに該当するものを除く。\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":10,\"textOffset\":0},\"end\":{\"sentenceIndex\":11,\"textOffset\":21}}}",
+                    value: "{\"isCandidate\":false,\"text\":\"行政庁が、法令に基づき、特定の者を名あて人として、直接に、これに義務を課し、又はその権利を制限する処分をいう。ただし、次のいずれかに該当するものを除く。\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":10,\"textOffset\":0},\"end\":{\"sentenceIndex\":11,\"textOffset\":21}}}",
                 },
                 children: [
                     {
@@ -697,7 +739,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":26,\"textOffset\":36},\"end\":{\"sentenceIndex\":26,\"textOffset\":38}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":26,\"textOffset\":0},\"end\":{\"sentenceIndex\":26,\"textOffset\":24}}}",
                 },
-                children: ["命令"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["命令"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -1272,7 +1320,13 @@ describe("Test detectVariableReferences", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":1},\"end\":{\"sentenceIndex\":1,\"textOffset\":4}}",
                     value: "{\"isCandidate\":false,\"text\":\"無線設備及び無線設備の操作を行う者の総体\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":8},\"end\":{\"sentenceIndex\":1,\"textOffset\":28}}}",
                 },
-                children: ["無線局"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["無線局"],
+                    },
+                ],
             },
             {
                 tag: "____Declaration",
@@ -4291,7 +4345,13 @@ describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":2,\"textOffset\":27},\"end\":{\"sentenceIndex\":2,\"textOffset\":30}}",
                     value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":2,\"textOffset\":0},\"end\":{\"sentenceIndex\":2,\"textOffset\":26}}}",
                 },
-                children: ["届出等"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["届出等"],
+                    },
+                ],
             },
         ];
 
@@ -4650,7 +4710,13 @@ describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":9},\"end\":{\"sentenceIndex\":1,\"textOffset\":10}}",
                     value: "{\"isCandidate\":false,\"text\":\"平成五年法律第八十八号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":0},\"end\":{\"sentenceIndex\":1,\"textOffset\":5}}}",
                 },
-                children: ["法"],
+                children: [
+                    {
+                        tag: "__Text",
+                        attr: {},
+                        children: ["法"],
+                    },
+                ],
             },
         ];
 
@@ -5474,6 +5540,186 @@ describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
         assert.deepStrictEqual(
             varRefs[0].children.map(c => (typeof c === "string") ? c : [c.tag, c.text()]),
             [["Ruby", "泡あわ"], ["__Text", "消火薬剤"]],
+        );
+    });
+
+    it("Success case: inline name declaration including a Ruby", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+  （重被<Ruby>牽<Rt>けん</Rt></Ruby>引車を<Ruby>牽<Rt>けん</Rt></Ruby>引する<Ruby>牽<Rt>けん</Rt></Ruby>引自動車の通行区分）
+第七十五条の八の二　<Ruby>牽<Rt>けん</Rt></Ruby>引するための構造及び装置を有する大型自動車、中型自動車、準中型自動車、普通自動車又は大型特殊自動車（以下「<Ruby>牽<Rt>けん</Rt></Ruby>引自動車」という。）で重被<Ruby>牽<Rt>けん</Rt></Ruby>引車を<Ruby>牽<Rt>けん</Rt></Ruby>引しているものが車両通行帯の設けられた自動車専用道路（次項に規定するものに限る。）又は高速自動車国道の本線車道を通行する場合における当該<Ruby>牽<Rt>けん</Rt></Ruby>引自動車の通行の区分については、第二十条の規定は、適用しない。この場合においては、次項から第四項までの規定に定めるところによる。
+２　前項の<Ruby>牽<Rt>けん</Rt></Ruby>引自動車は、車両通行帯の設けられた自動車専用道路（道路標識等により指定された区間に限る。）の本線車道においては、当該本線車道の左側端から数えて一番目の車両通行帯を通行しなければならない。
+`;
+        const law = parse(lawtext).value;
+        const textBeforeAnalysis = law.text();
+        const analysis = await analyze({ elToBeModified: law });
+        assertELVaridity(law, lawtext, true);
+        assert.strictEqual(law.text(), textBeforeAnalysis);
+
+        const declarations = analysis.declarations.values().filter(d => d.attr.name === "牽引自動車");
+        assert.deepStrictEqual(
+            declarations.map(d => [d.attr.declarationID, d.attr.type, d.nameSentenceTextRange]),
+            [
+                [
+                    "decl-sentence_0-text_54_59",
+                    "Keyword",
+                    {
+                        start: { sentenceIndex: 0, textOffset: 54 },
+                        end: { sentenceIndex: 0, textOffset: 59 },
+                    },
+                ],
+            ],
+        );
+        assert.deepStrictEqual(
+            declarations[0].children.map(c => (typeof c === "string") ? c : [c.tag, c.text()]),
+            [["Ruby", "牽けん"], ["__Text", "引自動車"]],
+        );
+
+        // "当該牽引自動車" in the same paragraph, and "前項の牽引自動車" in the next paragraph.
+        const varRefs = analysis.variableReferences.filter(v => v.attr.refName === "牽引自動車");
+        assert.deepStrictEqual(
+            varRefs.map(v => [v.attr.declarationID, v.refSentenceTextRange]),
+            [
+                [
+                    "decl-sentence_0-text_54_59",
+                    {
+                        start: { sentenceIndex: 0, textOffset: 141 },
+                        end: { sentenceIndex: 0, textOffset: 146 },
+                    },
+                ],
+                [
+                    "decl-sentence_0-text_54_59",
+                    {
+                        start: { sentenceIndex: 2, textOffset: 3 },
+                        end: { sentenceIndex: 2, textOffset: 8 },
+                    },
+                ],
+            ],
+        );
+    });
+
+    it("Success case: short name following a LawNum including a Ruby", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+      附　則
+１　この法律は、公布の日から施行し、同日以後に天災による被害農林漁業者等に対する資金の融通に関する暫定措置法（以下「天災融資法」という。）第二条第一項の規定による指定又は開拓営農振興臨時措置法第五条の二第一項の規定による指定のあつた天災又は異常な天然現象及び同日以後に激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律（昭和三十七年法律第百五十号。以下「激<Ruby>甚<Rt>じん</Rt></Ruby>災害法」という。）第二条第二項の規定により同法第八条第一項に規定する措置が指定された災害につき適用する。
+２　この法律の施行の日の前日までに天災融資法第二条第一項の規定による指定又は開拓営農振興臨時措置法第五条の二第一項の規定による指定のあつた天災又は異常な天然現象及び同日までに激<Ruby>甚<Rt>じん</Rt></Ruby>災害法第二条第二項の規定により同法第八条第一項に規定する措置が指定された災害であつて、昭和三十九年七月一日以後に発生したものについては、前項の規定にかかわらず、この法律の施行の日から、それぞれ、改正後の天災融資法第二条第四項第一号及び第二号、改正後の開拓営農振興臨時措置法第五条の二第二項並びに改正後の激<Ruby>甚<Rt>じん</Rt></Ruby>災害法第八条第一項の規定を適用する。
+`;
+        const law = parse(lawtext).value;
+        const textBeforeAnalysis = law.text();
+        const analysis = await analyze({ elToBeModified: law });
+        assertELVaridity(law, lawtext, true);
+        assert.strictEqual(law.text(), textBeforeAnalysis);
+
+        const declarations = analysis.declarations.values().filter(d => d.attr.name === "激甚災害法");
+        assert.deepStrictEqual(
+            declarations.map(d => [d.attr.declarationID, d.attr.type, d.nameSentenceTextRange, d.value]),
+            [
+                [
+                    "decl-sentence_0-text_176_181",
+                    "LawTitle",
+                    {
+                        start: { sentenceIndex: 0, textOffset: 176 },
+                        end: { sentenceIndex: 0, textOffset: 181 },
+                    },
+                    {
+                        isCandidate: false,
+                        text: "昭和三十七年法律第百五十号",
+                        sentenceTextRange: {
+                            start: { sentenceIndex: 0, textOffset: 159 },
+                            end: { sentenceIndex: 0, textOffset: 172 },
+                        },
+                    },
+                ],
+            ],
+        );
+        assert.deepStrictEqual(
+            declarations[0].children.map(c => (typeof c === "string") ? c : [c.tag, c.text()]),
+            [["__Text", "激"], ["Ruby", "甚じん"], ["__Text", "災害法"]],
+        );
+
+        // "激甚災害法第二条第二項" and "改正後の激甚災害法第八条第一項" in the next paragraph.
+        const varRefs = analysis.variableReferences.filter(v => v.attr.refName === "激甚災害法");
+        assert.deepStrictEqual(
+            varRefs.map(v => [v.attr.declarationID, v.refSentenceTextRange]),
+            [
+                [
+                    "decl-sentence_0-text_176_181",
+                    {
+                        start: { sentenceIndex: 1, textOffset: 85 },
+                        end: { sentenceIndex: 1, textOffset: 90 },
+                    },
+                ],
+                [
+                    "decl-sentence_0-text_176_181",
+                    {
+                        start: { sentenceIndex: 1, textOffset: 238 },
+                        end: { sentenceIndex: 1, textOffset: 243 },
+                    },
+                ],
+            ],
+        );
+    });
+
+    it("Success case: name list item \"「…」とは、…をいう。\" including a Ruby", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+電波法施行規則
+（昭和二十五年電波監理委員会規則第十四号）
+
+:enact-statement:電波法（昭和二十五年法律第百三十一号）第四条の規定に基き、この規則を制定する。
+
+  （定義等）
+第二条　電波法に基づく命令の規定の解釈に関しては、別に規定するもののほか、次の定義に従うものとする。
+  六十八　「空中線電力」とは、<Ruby>尖<Rt>せん</Rt></Ruby>頭電力、平均電力、搬送波電力又は規格電力をいう。
+  六十九　「<Ruby>尖<Rt>せん</Rt></Ruby>頭電力」とは、通常の動作状態において、変調包絡線の最高<Ruby>尖<Rt>せん</Rt></Ruby>頭における無線周波数一サイクルの間に送信機から空中線系の給電線に供給される平均の電力をいう。
+`;
+        const law = parse(lawtext).value;
+        const textBeforeAnalysis = law.text();
+        const analysis = await analyze({ elToBeModified: law });
+        assertELVaridity(law, lawtext, true);
+        assert.strictEqual(law.text(), textBeforeAnalysis);
+
+        const declarations = analysis.declarations.values().filter(d => d.attr.name === "尖頭電力");
+        assert.deepStrictEqual(
+            declarations.map(d => [d.attr.declarationID, d.attr.type, d.nameSentenceTextRange, d.value]),
+            [
+                [
+                    "decl-sentence_3-text_1_5",
+                    "Keyword",
+                    {
+                        start: { sentenceIndex: 3, textOffset: 1 },
+                        end: { sentenceIndex: 3, textOffset: 5 },
+                    },
+                    {
+                        isCandidate: false,
+                        text: "通常の動作状態において、変調包絡線の最高尖頭における無線周波数一サイクルの間に送信機から空中線系の給電線に供給される平均の電力",
+                        sentenceTextRange: {
+                            start: { sentenceIndex: 3, textOffset: 9 },
+                            end: { sentenceIndex: 3, textOffset: 72 },
+                        },
+                    },
+                ],
+            ],
+        );
+        assert.deepStrictEqual(
+            declarations[0].children.map(c => (typeof c === "string") ? c : [c.tag, c.text()]),
+            [["Ruby", "尖せん"], ["__Text", "頭電力"]],
+        );
+
+        // "尖頭電力" in the definition of "空中線電力" (the scope of the name list is the whole law).
+        const varRefs = analysis.variableReferences.filter(v => v.attr.refName === "尖頭電力");
+        assert.deepStrictEqual(
+            varRefs.map(v => [v.attr.declarationID, v.refSentenceTextRange]),
+            [
+                [
+                    "decl-sentence_3-text_1_5",
+                    {
+                        start: { sentenceIndex: 2, textOffset: 10 },
+                        end: { sentenceIndex: 2, textOffset: 14 },
+                    },
+                ],
+            ],
         );
     });
 });

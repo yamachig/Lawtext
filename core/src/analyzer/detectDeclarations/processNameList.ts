@@ -79,8 +79,7 @@ const processInlineNameList = (
     if (nameParentheses.length < 2) return { value: declarations, errors };
 
     for (const nameParenthesis of nameParentheses.slice(1)) {
-        const name = nameParenthesis.content.text();
-        if (name.length === 0) continue;
+        if (nameParenthesis.content.text().length === 0) continue;
 
         const nameTextRange = headSentenceEnv.textRageOfEL(nameParenthesis.content);
         if (!nameTextRange) {
@@ -93,6 +92,10 @@ const processInlineNameList = (
             ));
             continue;
         }
+
+        // The name is the sentence text in the name range (excluding Rt of a Ruby),
+        // which is consistent with nameSentenceTextRange and the VarRef matching.
+        const name = headSentenceEnv.text.slice(...nameTextRange);
 
         const nameSentenceTextRange: SentenceTextRange = {
             start: {
@@ -229,8 +232,6 @@ export const processNameList = (
 
                 const nameChild = sentence.children[0];
                 if (!(nameChild instanceof __Parentheses && nameChild.attr.type === "square")) continue;
-                const name = nameChild.content.text();
-
                 const afterNameChild = sentence.children[1];
                 if (!(afterNameChild instanceof __Text)) continue;
 
@@ -254,6 +255,12 @@ export const processNameList = (
                     continue;
                 }
 
+                // The name and the value are taken from the sentence text (excluding Rt of a Ruby),
+                // so that the text and the offsets are consistent with the sentence text and the VarRef matching.
+                // (e.g. "「<Ruby>尖<Rt>せん</Rt></Ruby>頭電力」とは、…をいう。" -> the name "尖頭電力", not "尖せん頭電力",
+                //  and the value starts at 9, not 11 counting Rt)
+                const name = sentenceEnv.text.slice(...nameTextRange);
+
                 const nameSentenceTextRange: SentenceTextRange = {
                     start: {
                         sentenceIndex: sentenceEnv.index,
@@ -267,9 +274,12 @@ export const processNameList = (
 
                 const declarationID = `decl-sentence_${sentenceEnv.index}-text_${nameSentenceTextRange.start.textOffset}_${nameSentenceTextRange.end.textOffset}`;
 
+                const afterNameChildTextRange = sentenceEnv.textRageOfEL(afterNameChild);
+                if (!afterNameChildTextRange) continue;
+
                 const valueTextRange = [
-                    nameChild.text().length + afterNameMatch[0].length,
-                    sentence.text().length - lastMatch[0].length,
+                    afterNameChildTextRange[0] + afterNameMatch[0].length,
+                    sentenceEnv.text.length - lastMatch[0].length,
                 ] as const;
 
                 const declaration = new ____Declaration({
@@ -278,13 +288,14 @@ export const processNameList = (
                     name,
                     value: {
                         isCandidate: false,
-                        text: sentence.text().slice(...valueTextRange),
+                        text: sentenceEnv.text.slice(...valueTextRange),
                         sentenceTextRange: ((start, end) => ({ start: { sentenceIndex: sentenceEnv.index, textOffset: start }, end: { sentenceIndex: sentenceEnv.index, textOffset: end } }))(...valueTextRange),
                     },
                     scope: scope,
                     nameSentenceTextRange,
                     range: nameChild.content.range,
-                    children: [name],
+                    // Keep the original elements (including a Ruby) so that removing the declaration restores the original law.
+                    children: [...nameChild.content.children] as (string | std.Ruby | std.Sup | std.Sub | std.__EL)[],
                 });
                 declarations.push(declaration);
 
@@ -322,7 +333,10 @@ export const processNameList = (
 
                 const valueSentenceEnvs = defColumn.children.map(c => sentenceEnvsStruct.sentenceEnvByEL.get(c as std.Sentence)).filter(s => s) as SentenceEnv[];
 
-                const lastMatch = /をいう。$/.exec(defColumn.text());
+                const lastValueSentenceEnv = valueSentenceEnvs[valueSentenceEnvs.length - 1];
+
+                // Checked by the sentence text (excluding Rt of a Ruby), the same text as the value and its range.
+                const lastMatch = /をいう。$/.exec(lastValueSentenceEnv.text);
 
                 const declaration = new ____Declaration({
                     declarationID,
@@ -330,15 +344,15 @@ export const processNameList = (
                     name,
                     value: {
                         isCandidate: false,
-                        text: valueSentenceEnvs.map(s => s.text).join().slice(0, lastMatch ? -lastMatch[0].length : undefined),
+                        text: valueSentenceEnvs.map(s => s.text).join("").slice(0, lastMatch ? -lastMatch[0].length : undefined),
                         sentenceTextRange: {
                             start: {
                                 sentenceIndex: valueSentenceEnvs[0].index,
                                 textOffset: 0,
                             },
                             end: {
-                                sentenceIndex: valueSentenceEnvs[valueSentenceEnvs.length - 1].index,
-                                textOffset: valueSentenceEnvs[valueSentenceEnvs.length - 1].text.length - (lastMatch ? lastMatch[0].length : 0),
+                                sentenceIndex: lastValueSentenceEnv.index,
+                                textOffset: lastValueSentenceEnv.text.length - (lastMatch ? lastMatch[0].length : 0),
                             },
                         },
                     },

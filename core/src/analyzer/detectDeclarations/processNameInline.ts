@@ -38,8 +38,6 @@ export const processNameInline = (
 
             errors.push(...result.value.errors);
 
-            const name = nameSquareParentheses.content.text();
-
             const followingStartPos = following ? {
                 sentenceIndex: sentenceEnv.index,
                 textOffset: sentenceEnv.textRageOfEL(nameSquareParentheses)?.[1] ?? 0,
@@ -72,6 +70,11 @@ export const processNameInline = (
                 ));
                 continue;
             }
+
+            // The name is the sentence text in the name range (excluding Rt of a Ruby),
+            // which is consistent with nameSentenceTextRange and the VarRef matching.
+            // (e.g. "以下「<Ruby>牽<Rt>けん</Rt></Ruby>引自動車」という。" -> "牽引自動車", not "牽けん引自動車")
+            const name = sentenceEnv.text.slice(...nameTextRange);
 
             const nameSentenceTextRange: SentenceTextRange = {
                 start: {
@@ -106,7 +109,7 @@ export const processNameInline = (
                 scope: scope,
                 nameSentenceTextRange,
                 range: nameSquareParentheses.content.range,
-                children: [name],
+                children: [...nameSquareParentheses.content.children] as (string | std.Ruby | std.Sup | std.Sub | std.__EL)[],
             });
             declarations.push(declaration);
 

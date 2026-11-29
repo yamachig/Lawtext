@@ -1,5 +1,6 @@
 // import * as std from "../../../law/std/index.ts";
 import { __Parentheses, __Text, ____PointerRanges } from "../../../node/el/controls/index.ts";
+import { isInlineTextEL } from "../../common/inlineTextRun.ts";
 import factory from "../factory.ts";
 import type { WithErrorRule } from "../util.ts";
 
@@ -49,7 +50,9 @@ export const $nameInline: WithErrorRule<{
                 if (
                     (item instanceof __Parentheses)
                     && item.attr.type === "square"
-                    && item.content.children.every(c => c instanceof __Text)
+                    // The name may include a Ruby etc. (e.g. "以下「<Ruby>牽<Rt>けん</Rt></Ruby>引自動車」という。").
+                    // The name text excludes Rt.
+                    && item.content.children.every(isInlineTextEL)
                 ) { return item; } else { return null; }
             })
         , "nameSquareParentheses")
