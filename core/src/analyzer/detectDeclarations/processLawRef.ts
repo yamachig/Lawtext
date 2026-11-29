@@ -13,10 +13,13 @@ import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
 import { lawNumLikeToLawNum } from "../../law/lawNum.ts";
 import type { ValueOfRule } from "generic-parser";
 
+export type LawTitleByLawNum = (lawNum: string) => string | null;
+
 const getSuggestedLawTitleInfo = (options: {
     sentenceEnv: SentenceEnv,
     lawRefResult: ValueOfRule<typeof $lawRef>["value"],
     lawTitleLength: (lawNum: string) => number | null,
+    lawTitleByLawNum: LawTitleByLawNum | null,
 }) => {
     const errors: ErrorMessage[] = [];
 
@@ -79,6 +82,19 @@ const getSuggestedLawTitleInfo = (options: {
 
     const suggestedLawTitle = lawTitleCandidateTexts.slice(lawTitleCandidatestartIndex).join("").slice(-lawTitleLength);
 
+    {
+        const listedLawTitle = options.lawTitleByLawNum?.(lawNumLikeToLawNum(lawNum.text())) ?? null;
+        if (listedLawTitle !== null && suggestedLawTitle !== listedLawTitle) {
+            errors.push(new ErrorMessage(
+                `processLawRef: 法令番号の前の法令名が、法令番号「${lawNum.text()}」の法令の題名「${listedLawTitle}」と一致しません。`,
+                [
+                    lawTitleCandidates[lawTitleCandidatestartIndex].range?.[0] ?? 0,
+                    lawNum.range?.[1] ?? 0,
+                ],
+            ));
+        }
+    }
+
     const replacer = {
         children: [
             ...((std.isRuby(lawTitleStartEL) || candidateStartRestLength === 0) ? [lawTitleStartEL] : [
@@ -128,6 +144,7 @@ export const processLawRef = (
     sentenceEnvsStruct: SentenceEnvsStruct,
     pointerEnvsStruct: PointerEnvsStruct,
     lawTitleLength: (lawNum: string) => number | null,
+    lawTitleByLawNum: LawTitleByLawNum | null = null,
 ): (
     WithErrorValue<{
         declarations: ____Declaration[],
@@ -188,6 +205,7 @@ export const processLawRef = (
             lawRefResult,
             sentenceEnv,
             lawTitleLength,
+            lawTitleByLawNum,
         });
         errors.push(...SuggestedLawTitleInfo.errors);
 

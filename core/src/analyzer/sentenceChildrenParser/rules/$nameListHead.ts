@@ -21,6 +21,15 @@ const reCombinedAfterInferiorBeforeImport = new RegExp(`^${reAfterScope.source}$
 const reCombinedBeforeImportWithoutInferior = new RegExp(`^${reAfterScope.source}${reAfterInferior.source}(.*)$`);
 const reCombinedAfterImport = new RegExp(`^(.*)?${reAfterImport.source}(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);
 
+const reOtherwise = /(?:別に(?:規定する|定める)もの(?:の)?(?:ほか|外))(?:、)?/;
+
+/**
+ * A head of a name list starting with a law title instead of PointerRanges.
+ * e.g. "電波法に基づく命令の規定の解釈に関しては、別に規定するもののほか、次の定義に従うものとする。"
+ * The first group is the law title (e.g. "電波法").
+ */
+export const reLawTitleNameListHead = new RegExp(`^([^、。（）「」]+?)(?:及びこれ)?に基づく命令(?:の規定)?${reAfterInferior.source}(?:${reOtherwise.source})?(?:${reNameRef.source})?(?:${reOther.source})?${reDefRef.source}$`);
+
 export const $nameListHead: WithErrorRule<{
     pointerRanges: ____PointerRanges,
     // pointerRangesModifier: __Parentheses | null,

@@ -38,6 +38,42 @@ export const getLawTitleLength = async () => {
     return _lawTitleLength;
 };
 
+let _lawTitleByLawNum: ((lawNum: string) => string | null) | null = null;
+
+export const getLawTitleByLawNum = async () => {
+    if (!_lawTitleByLawNum) {
+        const lawList = await getLawList();
+        const lawByLawNum = Object.fromEntries(lawList.map((item) => [item.lawNum, item]));
+
+        _lawTitleByLawNum = (lawNum: string): string | null => {
+            return lawByLawNum[lawNum]?.lawTitle ?? null;
+        };
+    }
+    return _lawTitleByLawNum;
+};
+
+let _lawNumsByLawTitle: ((lawTitle: string) => readonly string[]) | null = null;
+
+export const getLawNumsByLawTitle = async () => {
+    if (!_lawNumsByLawTitle) {
+        const lawList = await getLawList();
+        const lawNumsByLawTitle = new Map<string, string[]>();
+        for (const { lawTitle, lawNum } of lawList) {
+            const lawNums = lawNumsByLawTitle.get(lawTitle);
+            if (lawNums) {
+                if (!lawNums.includes(lawNum)) lawNums.push(lawNum);
+            } else {
+                lawNumsByLawTitle.set(lawTitle, [lawNum]);
+            }
+        }
+
+        _lawNumsByLawTitle = (lawTitle: string): readonly string[] => {
+            return lawNumsByLawTitle.get(lawTitle) ?? [];
+        };
+    }
+    return _lawNumsByLawTitle;
+};
+
 export const analyze = async (options: AnalyzeOptions): Promise<Analysis> => {
     const {
         elToBeModified,
@@ -45,6 +81,8 @@ export const analyze = async (options: AnalyzeOptions): Promise<Analysis> => {
     const errors: ErrorMessage[] = [];
 
     const lawTitleLength = await getLawTitleLength();
+    const lawNumsByLawTitle = await getLawNumsByLawTitle();
+    const lawTitleByLawNum = await getLawTitleByLawNum();
 
     const sentenceEnvsStruct = getSentenceEnvs(elToBeModified);
 
@@ -57,7 +95,7 @@ export const analyze = async (options: AnalyzeOptions): Promise<Analysis> => {
     const pointerEnvsStruct = getPointerEnvsResult.value;
 
     // detectDeclarations partially locates PointerRanges, assuming the located PointerRanges are all internal.
-    const detectDeclarationsResult = detectDeclarations(sentenceEnvsStruct, pointerEnvsStruct, lawTitleLength);
+    const detectDeclarationsResult = detectDeclarations(sentenceEnvsStruct, pointerEnvsStruct, lawTitleLength, lawNumsByLawTitle, lawTitleByLawNum);
     const declarations = detectDeclarationsResult.value.declarations;
     const lawRefByDeclarationID = detectDeclarationsResult.value.lawRefByDeclarationID;
     errors.push(...detectDeclarationsResult.errors);

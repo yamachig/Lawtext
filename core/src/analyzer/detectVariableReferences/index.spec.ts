@@ -4488,11 +4488,11 @@ describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
                 tag: "____Declaration",
                 attr: {
                     declarationID: "decl-sentence_1-text_9_10",
-                    type: "Keyword",
+                    type: "LawTitle",
                     name: "法",
                     scope: "[{\"start\":{\"sentenceIndex\":1,\"textOffset\":11},\"end\":{\"sentenceIndex\":3,\"textOffset\":0}}]",
                     nameSentenceTextRange: "{\"start\":{\"sentenceIndex\":1,\"textOffset\":9},\"end\":{\"sentenceIndex\":1,\"textOffset\":10}}",
-                    value: "{\"isCandidate\":true,\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":0},\"end\":{\"sentenceIndex\":1,\"textOffset\":8}}}",
+                    value: "{\"isCandidate\":false,\"text\":\"平成五年法律第八十八号\",\"sentenceTextRange\":{\"start\":{\"sentenceIndex\":1,\"textOffset\":0},\"end\":{\"sentenceIndex\":1,\"textOffset\":5}}}",
                 },
                 children: ["法"],
             },

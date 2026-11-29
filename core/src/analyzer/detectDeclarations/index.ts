@@ -7,11 +7,14 @@ import type { ____Declaration } from "../../node/el/controls/index.ts";
 import { ____LawRef } from "../../node/el/controls/index.ts";
 import type { SentenceEnv } from "../../node/container/sentenceEnv.ts";
 import { processLawRef } from "./processLawRef.ts";
+import type { LawTitleByLawNum } from "./processLawRef.ts";
 import { isIgnoreAnalysis } from "../common/index.ts";
 import { processNameList } from "./processNameList.ts";
 import { Declarations } from "../common/declarations.ts";
 import { processAmbiguousNameInline } from "./processAmbiguousNameInline.ts";
 import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
+import type { LawNumsByLawTitle } from "./processLawTitleAlias.ts";
+import { processLawTitleAlias } from "./processLawTitleAlias.ts";
 
 
 export const detectDeclarationsByEL = (
@@ -20,6 +23,7 @@ export const detectDeclarationsByEL = (
     sentenceEnvsStruct: SentenceEnvsStruct,
     pointerEnvsStruct: PointerEnvsStruct,
     lawTitleLength: (lawNum: string) => number | null,
+    lawTitleByLawNum: LawTitleByLawNum | null = null,
 ): WithErrorValue<{
     declarations: ____Declaration[],
     lawRefs: ____LawRef[],
@@ -36,6 +40,7 @@ export const detectDeclarationsByEL = (
             sentenceEnvsStruct,
             pointerEnvsStruct,
             lawTitleLength,
+            lawTitleByLawNum,
         );
         if (result){
             declarations.push(...result.value.declarations);
@@ -75,6 +80,7 @@ export const detectDeclarationsByEL = (
                 sentenceEnvsStruct,
                 pointerEnvsStruct,
                 lawTitleLength,
+                lawTitleByLawNum,
             );
             declarations.push(...detectLawnameResult.value.declarations);
             lawRefs.push(...detectLawnameResult.value.lawRefs);
@@ -94,6 +100,8 @@ export const detectDeclarationsBySentence = (
     sentenceEnvsStruct: SentenceEnvsStruct,
     pointerEnvsStruct: PointerEnvsStruct,
     lawTitleLength: (lawNum: string) => number | null,
+    lawTitleByLawNum: LawTitleByLawNum | null = null,
+    lawNumsByLawTitle: LawNumsByLawTitle | null = null,
 ): WithErrorValue<{
     declarations: ____Declaration[],
     lawRefs: ____LawRef[],
@@ -108,6 +116,7 @@ export const detectDeclarationsBySentence = (
             sentenceEnv,
             sentenceEnvsStruct,
             pointerEnvsStruct,
+            lawNumsByLawTitle,
         );
         if (result){
             declarations.push(...result.value);
@@ -122,6 +131,7 @@ export const detectDeclarationsBySentence = (
             sentenceEnvsStruct,
             pointerEnvsStruct,
             lawTitleLength,
+            lawTitleByLawNum,
         );
         if (result){
             declarations.push(...result.value.declarations);
@@ -139,6 +149,8 @@ export const detectDeclarations = (
     sentenceEnvsStruct: SentenceEnvsStruct,
     pointerEnvsStruct: PointerEnvsStruct,
     lawTitleLength: (lawNum: string) => number | null,
+    lawNumsByLawTitle: LawNumsByLawTitle | null = null,
+    lawTitleByLawNum: LawTitleByLawNum | null = null,
 ): WithErrorValue<{
     declarations: Declarations,
     lawRefByDeclarationID: Map<string, ____LawRef>,
@@ -146,13 +158,15 @@ export const detectDeclarations = (
 
     const declarations = new Declarations();
     const lawRefByDeclarationID: Map<string, ____LawRef> = new Map();
+    const lawRefs: ____LawRef[] = [];
     const errors: ErrorMessage[] = [];
 
     for (const sentenceEnv of sentenceEnvsStruct.sentenceEnvs) {
-        const result = detectDeclarationsBySentence(sentenceEnv, sentenceEnvsStruct, pointerEnvsStruct, lawTitleLength);
+        const result = detectDeclarationsBySentence(sentenceEnv, sentenceEnvsStruct, pointerEnvsStruct, lawTitleLength, lawTitleByLawNum, lawNumsByLawTitle);
         if (result){
             for (const declaration of result.value.declarations) declarations.add(declaration);
             for (const lawRef of result.value.lawRefs) {
+                lawRefs.push(lawRef);
                 if (lawRef.attr.includingDeclarationID) {
                     lawRefByDeclarationID.set(lawRef.attr.includingDeclarationID, lawRef);
                 }
@@ -162,6 +176,18 @@ export const detectDeclarations = (
                 });
             }
             errors.push(...result.errors);
+        }
+    }
+
+    {
+        const result = processLawTitleAlias(sentenceEnvsStruct, declarations, lawRefs, lawNumsByLawTitle);
+        errors.push(...result.errors);
+        for (const { lawRef, declarationID, sentenceEnv } of result.value) {
+            lawRefByDeclarationID.set(declarationID, lawRef);
+            sentenceEnv.addPointerLike({
+                textRange: sentenceEnv.textRageOfEL(lawRef),
+                pointerLike: lawRef,
+            });
         }
     }
 

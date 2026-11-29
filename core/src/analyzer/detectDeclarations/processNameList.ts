@@ -1,7 +1,7 @@
 import type { WithErrorValue } from "../../parser/std/util.ts";
 import { ErrorMessage } from "../../parser/cst/error.ts";
 import { ____PointerRanges, __Parentheses, __Text, ____Declaration } from "../../node/el/controls/index.ts";
-import $nameListHead from "../sentenceChildrenParser/rules/$nameListHead.ts";
+import $nameListHead, { reLawTitleNameListHead } from "../sentenceChildrenParser/rules/$nameListHead.ts";
 import { initialEnv } from "../sentenceChildrenParser/env.ts";
 import type { SentenceChildEL } from "../../node/cst/inline.ts";
 import type { SentenceEnv, SentenceTextRange } from "../../node/container/sentenceEnv.ts";
@@ -10,6 +10,41 @@ import * as std from "../../law/std/index.ts";
 import type { SentenceEnvsStruct } from "../getSentenceEnvs.ts";
 import getScope from "../pointerEnvs/getScope.ts";
 import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
+import type { LawNumsByLawTitle } from "./processLawTitleAlias.ts";
+
+/**
+ * e.g. "電波法に基づく命令の規定の解釈に関しては、別に規定するもののほか、次の定義に従うものとする。"
+ *
+ * The scope is this law only if this law is the law in the head or an order based on it.
+ * It is checked by the LawNum (not the LawTitle, since the LawTitle in the enact statement may not follow renaming):
+ * - the LawNum of the law in the head is the LawNum of this law, or
+ * - the LawNum of the law in the head appears in the enact statement of this law.
+ */
+const isLawTitleNameListHead = (
+    headSentenceEnv: SentenceEnv,
+    sentenceEnvsStruct: SentenceEnvsStruct,
+    lawNumsByLawTitle: LawNumsByLawTitle | null,
+): boolean => {
+    const children = headSentenceEnv.el.children;
+    if (children.length !== 1) return false;
+    const child = children[0];
+    if (!(child instanceof __Text)) return false;
+    const match = reLawTitleNameListHead.exec(child.text());
+    if (!match) return false;
+
+    const lawNums = lawNumsByLawTitle?.(match[1]) ?? [];
+    if (lawNums.length === 0) return false;
+
+    const rootEL = sentenceEnvsStruct.rootContainer.el;
+    if (!std.isLaw(rootEL)) return false;
+    const ownLawNum = rootEL.children.find(std.isLawNum)?.text() ?? null;
+    const enactStatementText = (rootEL.children.find(std.isLawBody)?.children ?? [])
+        .filter(std.isEnactStatement)
+        .map(el => el.text())
+        .join("");
+
+    return lawNums.some(lawNum => (lawNum === ownLawNum) || enactStatementText.includes(lawNum));
+};
 
 const processInlineNameList = (
     headSentenceEnv: SentenceEnv,
@@ -110,6 +145,7 @@ export const processNameList = (
     headSentenceEnv: SentenceEnv,
     sentenceEnvsStruct: SentenceEnvsStruct,
     pointerEnvsStruct: PointerEnvsStruct,
+    lawNumsByLawTitle: LawNumsByLawTitle | null = null,
 ): (
     WithErrorValue<____Declaration[]>
 ) => {
@@ -133,6 +169,8 @@ export const processNameList = (
         initialEnv({ target: "" }),
     );
 
+    let headInfo: { scope: SentenceTextRange[], pointerRanges: ____PointerRanges | null } | null = null;
+
     if (result.ok) {
         const { pointerRanges } = result.value.value;
 
@@ -152,6 +190,29 @@ export const processNameList = (
                 ],
             ));
         }
+
+        headInfo = { scope, pointerRanges };
+
+    } else if (isLawTitleNameListHead(headSentenceEnv, sentenceEnvsStruct, lawNumsByLawTitle)) {
+        // e.g. "電波法に基づく命令の規定の解釈に関しては、別に規定するもののほか、次の定義に従うものとする。"
+        //      -> the scope is the whole of this law (the law or an order based on it).
+        const scope: SentenceTextRange[] = [
+            {
+                start: {
+                    sentenceIndex: sentenceEnvsStruct.rootContainer.sentenceRange[0],
+                    textOffset: 0,
+                },
+                end: {
+                    sentenceIndex: sentenceEnvsStruct.rootContainer.sentenceRange[1],
+                    textOffset: 0,
+                },
+            },
+        ];
+        headInfo = { scope, pointerRanges: null };
+    }
+
+    if (headInfo) {
+        const { scope, pointerRanges } = headInfo;
 
         for (const nameContainer of headSentenceEnv.container.children) {
 
