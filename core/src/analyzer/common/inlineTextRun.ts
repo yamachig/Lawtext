@@ -8,9 +8,9 @@ import { textOfSentenceText } from "../../node/container/sentenceEnv.ts";
  * An inline element whose text is a plain part of the sentence text.
  *
  * A name (a law title, a keyword, etc.) written in the sentence may be split into these elements,
- * e.g. "激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律"
- * (including a Ruby), or "<Ruby>泡<Rt>あわ</Rt></Ruby>消火薬剤" (a Ruby at the start).
- * (Emphasis dots may also be written as a Ruby, e.g. "<Ruby>…<Rt>ヽ</Rt></Ruby>".)
+ * e.g. `激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律`
+ * (including a Ruby), or `<Ruby>泡<Rt>あわ</Rt></Ruby>消火薬剤` (a Ruby at the start).
+ * (Emphasis dots may also be written as a Ruby, e.g. `<Ruby>…<Rt>ヽ</Rt></Ruby>`.)
  * (The same elements as the law title candidates of $lawRef.)
  *
  * The text of a Ruby is its base text without Rt (see textOfSentenceText),
