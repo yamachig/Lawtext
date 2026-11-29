@@ -13,6 +13,13 @@ export interface PathEntry {
     container: Container,
 }
 
+export const isSingleParagraph = (container: Container): boolean => {
+    if (container.el.tag !== "Paragraph") return false;
+    if (!container.subParent || container.subParent.subChildren.length !== 1) return false;
+    const paragraphNum = container.el.children.find(c => typeof c !== "string" && c.tag === "ParagraphNum");
+    return paragraphNum === undefined || typeof paragraphNum === "string" || paragraphNum.text().trim() === "";
+};
+
 export const makePathEntries = (container: Container, childEntries: PathEntry[], options: MakeOptions): PathEntry[] => {
 
     const { useAlias } = options;
@@ -114,6 +121,10 @@ export const makePathEntries = (container: Container, childEntries: PathEntry[],
 
         if (!container.subParent) return childEntries;
 
+        if (isSingleParagraph(container)) {
+            return makePathEntries(container.subParent, childEntries, options);
+        }
+
         const alias = (
             useAlias
                 ? (Object.entries(sentencesContainerAlias).find(([, value]) => value === container.el.tag) ?? [container.el.tag])[0]
@@ -143,19 +154,7 @@ export const makePathEntries = (container: Container, childEntries: PathEntry[],
             nth,
         };
 
-        return makePathEntries(
-            (
-                (
-                    (container.subParent.el.tag === "Paragraph") &&
-                    (container.subParent.subParent) &&
-                    (container.subParent.subParent.subChildren.length === 1)
-                )
-                    ? container.subParent.subParent
-                    : container.subParent
-            ),
-            [{ fragment, container }, ...childEntries],
-            options,
-        );
+        return makePathEntries(container.subParent, [{ fragment, container }, ...childEntries], options);
 
     }
     else { throw assertNever(container.type); }
