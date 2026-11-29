@@ -690,6 +690,57 @@ describe("Test $sentenceChildren and sentenceChildrenToString", () => {
         assert.strictEqual(text, expectedRendered);
     });
 
+    it("Success case: named character references", () => {
+        const target = `\
+β―アポ―８&apos;―カロテナール、Ａ&amp;Ｂ、&quot;Ｃ&quot;、Ｄ&lt;Ｅ&gt;Ｆ及び&#x20B9F;
+`;
+        const expectedCST = [
+            {
+                tag: "__Text",
+                attr: {},
+                children: ["β―アポ―８'―カロテナール、Ａ&Ｂ、\"Ｃ\"、Ｄ<Ｅ>Ｆ及び𠮟"],
+            },
+        ];
+        const expectedErrors: ErrorMessage[] = [];
+
+        const result = $sentenceChildren.abstract().match(0, target, env);
+        assert.isTrue(result.ok);
+        if (result.ok) {
+            assert.deepStrictEqual(result.value.value.map(el => el.json(true)), expectedCST);
+            assert.deepStrictEqual(result.value.errors, expectedErrors);
+        }
+    });
+
+    it("Success case: out-of-range numeric character references", () => {
+        const target = `\
+Ａ&#x110000;Ｂ&#9999999999;Ｃ
+`;
+        const expectedCST = [
+            {
+                tag: "__Text",
+                attr: {},
+                children: ["Ａ\uFFFDＢ\uFFFDＣ"],
+            },
+        ];
+        const expectedErrors = [
+            {
+                message: "$charRef: 文字参照 \"&#x110000;\" はUnicodeの範囲外です。",
+                range: [1, 11],
+            },
+            {
+                message: "$charRef: 文字参照 \"&#9999999999;\" はUnicodeの範囲外です。",
+                range: [12, 25],
+            },
+        ];
+
+        const result = $sentenceChildren.abstract().match(0, target, env);
+        assert.isTrue(result.ok);
+        if (result.ok) {
+            assert.deepStrictEqual(result.value.value.map(el => el.json(true)), expectedCST);
+            assert.deepStrictEqual(result.value.errors.map(e => ({ message: e.message, range: e.range })), expectedErrors);
+        }
+    });
+
     it("Fail case", () => {
         /* eslint-disable no-irregular-whitespace */
         const offset = 0;

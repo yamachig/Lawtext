@@ -5,7 +5,7 @@ import type { EL } from "../node/el/index.ts";
 import { __Parentheses } from "../node/el/controls/index.ts";
 import type { AppdxPointer } from "../node/pointerEnv/index.ts";
 import { initialEnv } from "../parser/cst/env.ts";
-import type { ErrorMessage } from "../parser/cst/error.ts";
+import { ErrorMessage } from "../parser/cst/error.ts";
 import $sentenceChildren, { makeReOutsideParenthesesTextChars, makeReParenthesesInlineTextChars, makeRePeriodSentenceTextChars } from "../parser/cst/rules/$sentenceChildren.ts";
 import type { WithErrorValue } from "../parser/cst/util.ts";
 import { $inlineWithPointerRanges, pointerRangesCandidateChars } from "./textParser/rules/$pointerRanges.ts";
@@ -41,8 +41,11 @@ export const detectPointersInner = (
             elToBeModified.children.splice(0, elToBeModified.children.length, ...result.value.value);
             errorMessages.push(...result.value.errors);
         } else {
-            const message = `detectPointersInner: Error: ${elToBeModified.innerXML()}`;
-            throw new Error(message);
+            const range = elToBeModified.range ?? (elToBeModified.children[0] as EL).range ?? [0, 0];
+            errorMessages.push(new ErrorMessage(
+                `detectPointersInner: failed to parse the sentence: ${target}`,
+                range,
+            ));
         }
     } else {
         for (const c of elToBeModified.children) {

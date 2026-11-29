@@ -99,18 +99,43 @@ export const $sentenceChildrenWithoutToplevelInlineToken: WithErrorRule<Sentence
 
 export default $sentenceChildren;
 
-const reCharRef = /^&#(\d+|x[\da-fA-F]+);/;
+const reCharRef = /^&(?:#(\d+|x[\da-fA-F]+)|(amp|lt|gt|quot|apos));/;
+
+const namedCharRefs: Record<string, string> = {
+    amp: "&",
+    lt: "<",
+    gt: ">",
+    quot: "\"",
+    apos: "'",
+};
 
 export const $charRef = factory
     .withName("inlineToken")
     .sequence(s => s
         .and(r => r.regExpObj(reCharRef), "charRef")
         .action(({ charRef, range }) => {
+            if (charRef[2] !== undefined) {
+                return {
+                    value: new __Text(namedCharRefs[charRef[2]], range()),
+                    errors: [],
+                };
+            }
             const intStr = charRef[1].toLowerCase();
             const isHex = intStr.startsWith("x");
             const int = parseInt(intStr.slice(isHex ? 1 : 0), isHex ? 16 : 10);
+            if (int > 0x10FFFF) {
+                return {
+                    value: new __Text("\uFFFD", range()),
+                    errors: [
+                        new ErrorMessage(
+                            `$charRef: 文字参照 "${charRef[0]}" はUnicodeの範囲外です。`,
+                            range(),
+                        ),
+                    ],
+                };
+            }
             return {
-                value: new __Text(String.fromCharCode(int), range()),
+                value: new __Text(String.fromCodePoint(int), range()),
                 errors: [],
             };
         })
