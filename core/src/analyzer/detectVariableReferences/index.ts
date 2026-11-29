@@ -21,6 +21,11 @@ const isWordLikeCharForShortNameBoundary = (char: string): boolean => (
     /^[\u3400-\u9fff\uf900-\ufaff々〆ヵヶァ-ヶｦ-ﾟA-Za-z0-9０-９Ａ-Ｚａ-ｚ]$/u.test(char)
 );
 
+// Words that end with a word-like character but do not form a compound with the following word.
+// "その他" connects and "当該" modifies the following phrase, so a short name right after them is a separate word: e.g. "その他法第五条", "当該法第七条" (法 is a short name declared as 以下「法」という).
+// On the other hand, "同法", "旧法", "改正法", "所得税法" etc. are still excluded.
+const shortNameBoundaryPrecedingWords = ["その他", "当該"];
+
 const isShortNameBoundaryMatch = (
     text: string,
     offsetStart: number,
@@ -30,7 +35,11 @@ const isShortNameBoundaryMatch = (
     if (name.length !== 1 || !isWordLikeCharForShortNameBoundary(name)) return true;
 
     const prevChar = text[offsetStart - 1] ?? "";
-    if (prevChar && isWordLikeCharForShortNameBoundary(prevChar)) return false;
+    if (
+        prevChar
+        && isWordLikeCharForShortNameBoundary(prevChar)
+        && !shortNameBoundaryPrecedingWords.some(word => text.endsWith(word, offsetStart))
+    ) return false;
 
     const nextChar = text[offsetEnd] ?? "";
     if (nextChar && !["第", "別", "附"].includes(nextChar) && isWordLikeCharForShortNameBoundary(nextChar)) return false;

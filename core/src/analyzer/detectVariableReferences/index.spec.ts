@@ -1511,6 +1511,162 @@ describe("Test detectVariableReferences regression cases from actual law text", 
             "法第二条",
         );
     });
+
+    it("detects a one-character short name right after その他 or 当該", async () => {
+        const xml = `\
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Law Era="Heisei" Lang="ja" LawType="MinisterialOrdinance" Num="5" Year="8">
+  <LawNum>平成八年大蔵省令第五号</LawNum>
+  <LawBody>
+    <LawTitle>保険業法施行規則</LawTitle>
+    <MainProvision>
+      <Article Num="1">
+        <ArticleCaption>（定義）</ArticleCaption>
+        <ArticleTitle>第一条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">この府令において、「保険業」、「保険会社」（略）又は「手続実施基本契約」とは、それぞれ保険業法（平成七年法律第百五号。以下「法」という。）第二条に規定する保険業、保険会社（略）又は手続実施基本契約をいう。</Sentence>
+          </ParagraphSentence>
+        </Paragraph>
+      </Article>
+      <Article Num="6">
+        <ArticleCaption>（免許申請書の添付書類）</ArticleCaption>
+        <ArticleTitle>第六条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">法第四条第二項に規定する内閣府令で定める書類は、次に掲げる書類とする。</Sentence>
+          </ParagraphSentence>
+          <Item Num="13">
+            <ItemTitle>十三</ItemTitle>
+            <ItemSentence>
+              <Sentence Num="1" WritingMode="vertical">その他法第五条第一項の規定による審査をするため参考となるべき事項を記載した書類</Sentence>
+            </ItemSentence>
+          </Item>
+        </Paragraph>
+      </Article>
+      <Article Num="45_18">
+        <ArticleCaption>（共同して組織変更株式移転をする株式会社の事前開示事項）</ArticleCaption>
+        <ArticleTitle>第四十五条の十八</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">法第九十六条の九第五項において読み替えて準用する会社法第八百三条第一項（新設合併契約等に関する書面等の備置き及び閲覧等）に規定する内閣府令で定める事項は、次に掲げる事項とする。</Sentence>
+          </ParagraphSentence>
+          <Item Num="2">
+            <ItemTitle>二</ItemTitle>
+            <ItemSentence>
+              <Sentence Num="1" WritingMode="vertical">法第九十六条の九第一項第九号の株式会社の全部又は一部が会社法第八百八条第三項第三号（新株予約権買取請求）に定める新株予約権を発行している場合には、同法第七百七十三条第一項第九号及び第十号に掲げる事項についての定めの相当性に関する事項（当該新株予約権に係る事項に限る。）</Sentence>
+            </ItemSentence>
+          </Item>
+          <Item Num="4">
+            <ItemTitle>四</ItemTitle>
+            <ItemSentence>
+              <Sentence Num="1" WritingMode="vertical">当該法第九十六条の九第一項第九号の株式会社についての次に掲げる事項</Sentence>
+            </ItemSentence>
+          </Item>
+        </Paragraph>
+      </Article>
+      <Article Num="47">
+        <ArticleCaption>（資産の運用方法の制限）</ArticleCaption>
+        <ArticleTitle>第四十七条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">法第九十七条第二項に規定する内閣府令で定める方法は、次に掲げる方法とする。</Sentence>
+          </ParagraphSentence>
+        </Paragraph>
+      </Article>
+    </MainProvision>
+  </LawBody>
+</Law>
+`;
+
+        const result = await analyzeXML(xml);
+
+        const getSentenceEnv = (head: string) => {
+            const sentenceEnv = result.sentenceEnvs.find(sentenceEnv => sentenceEnv.text.startsWith(head));
+            assert.exists(sentenceEnv, head);
+            return sentenceEnv as NonNullable<typeof sentenceEnv>;
+        };
+        // Texts that begin at the "法" VarRefs in the sentence.
+        const getShortNameRefTexts = (sentenceEnv: ReturnType<typeof getSentenceEnv>) => (
+            result.variableReferences
+                .filter(ref => (
+                    ref.attr.refName === "法"
+                    && ref.refSentenceTextRange.start.sentenceIndex === sentenceEnv.index
+                ))
+                .map(ref => sentenceEnv.text.slice(
+                    ref.refSentenceTextRange.start.textOffset,
+                    ref.refSentenceTextRange.start.textOffset + 4,
+                ))
+        );
+        const assertLocatedToInsuranceBusinessAct = (sentenceEnv: ReturnType<typeof getSentenceEnv>, pointerText: string) => {
+            const pointerEnv = [...result.pointerEnvByEL.values()].find(pointerEnv => (
+                pointerEnv.sentenceEnv.index === sentenceEnv.index
+                && pointerEnv.pointer.text() === pointerText
+            ));
+            assert.exists(pointerEnv, pointerText);
+            assert.strictEqual(pointerEnv?.located?.type, "external", pointerText);
+            assert.strictEqual(pointerEnv?.located?.type === "external" && pointerEnv.located.lawRef.attr.lawNum, "平成七年法律第百五号", pointerText);
+        };
+
+        // "その他法第五条第一項": without the short name, "第五条第一項" would be located to this ordinance itself.
+        const sonotaSentence = getSentenceEnv("その他法第五条第一項");
+        assert.deepStrictEqual(getShortNameRefTexts(sonotaSentence), ["法第五条"]);
+        assertLocatedToInsuranceBusinessAct(sonotaSentence, "第五条第一項");
+
+        // "当該" modifies the whole following phrase "法第九十六条の九第一項第九号の株式会社".
+        const tougaiSentence = getSentenceEnv("当該法第九十六条の九第一項第九号");
+        assert.deepStrictEqual(getShortNameRefTexts(tougaiSentence), ["法第九十"]);
+        assertLocatedToInsuranceBusinessAct(tougaiSentence, "第九十六条の九第一項第九号");
+
+        // "法" in "同法" is not the short name.
+        const douhouSentence = getSentenceEnv("法第九十六条の九第一項第九号の株式会社の全部又は一部が");
+        assert.deepStrictEqual(getShortNameRefTexts(douhouSentence), ["法第九十"]);
+
+        // "法" in "方法" is not the short name.
+        const houhouSentence = getSentenceEnv("法第九十七条第二項に規定する内閣府令で定める方法");
+        assert.deepStrictEqual(getShortNameRefTexts(houhouSentence), ["法第九十"]);
+    });
+
+    it("detects a one-character short name right after その他 not followed by a pointer", async () => {
+        const xml = `\
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Law Era="Heisei" Lang="ja" LawType="MinisterialOrdinance" Num="31" Year="27">
+  <LawNum>平成二十七年法務省令第三十一号</LawNum>
+  <LawBody>
+    <LawTitle>少年鑑別所法施行規則</LawTitle>
+    <MainProvision>
+      <Article Num="1">
+        <ArticleCaption>（趣旨）</ArticleCaption>
+        <ArticleTitle>第一条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">この規則は、少年鑑別所法（平成二十六年法律第五十九号。以下「法」という。）の規定による委任に基づく事項その他法の施行に必要な事項を定めるものとする。</Sentence>
+          </ParagraphSentence>
+        </Paragraph>
+      </Article>
+    </MainProvision>
+  </LawBody>
+</Law>
+`;
+
+        const result = await analyzeXML(xml);
+
+        const refs = result.variableReferences.filter(ref => ref.attr.refName === "法");
+        assert.lengthOf(refs, 1);
+        const sentenceEnv = result.sentenceEnvs[refs[0].refSentenceTextRange.start.sentenceIndex];
+        assert.strictEqual(
+            sentenceEnv.text.slice(
+                refs[0].refSentenceTextRange.start.textOffset - 3,
+                refs[0].refSentenceTextRange.end.textOffset + 3,
+            ),
+            "その他法の施行",
+        );
+    });
 });
 
 describe("Test detectVariableReferences and PointerRanges with lawNum", () => {
