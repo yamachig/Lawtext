@@ -71,3 +71,41 @@ describe("Test detectPointers with character references in sentences", () => {
         assert.strictEqual(sentence.text(), "第一条の\r\n規定による。");
     });
 });
+
+describe("Test detectPointers with the names of appended items", () => {
+
+    it("uses the inner text of a title in parentheses as the name (鉄道抵当法施行規則 第六条)", async () => {
+        const xml = `\
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Law Era="Meiji" Lang="ja" LawType="MinisterialOrdinance" Num="37" Year="38">
+  <LawNum>明治三十八年逓信省令第三十七号</LawNum>
+  <LawBody>
+    <LawTitle>鉄道抵当法施行規則</LawTitle>
+    <MainProvision>
+      <Article Num="6">
+        <ArticleTitle>第六条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">鉄道抵当原簿ハ別記第一号様式ニ依ル表紙及別記第二号様式ニ依ル原簿目録ヲ附シ鉄道財団ノ用紙ヲ編綴シテ之ヲ調整スベシ</Sentence>
+          </ParagraphSentence>
+        </Paragraph>
+      </Article>
+    </MainProvision>
+    <AppdxNote>
+      <AppdxNoteTitle>（別記）</AppdxNoteTitle>
+    </AppdxNote>
+  </LawBody>
+</Law>
+`;
+        const el = xmlToEL(xml) as std.StdEL;
+        const appdxPointers = detectPointers(el).value;
+        assert.deepStrictEqual(appdxPointers.map(p => p.pointerText), ["別記"]);
+
+        const analyzedEL = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: analyzedEL });
+        const names = findAll(analyzedEL, e => e.tag === "____PF").map(e => e.attr.name);
+        assert.notInclude(names, "別");
+        assert.include(names, "別記");
+    });
+});

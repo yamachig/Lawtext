@@ -24,21 +24,10 @@ const pathFragmentToElmFragment = (fragment: ElementPathFragment): string => {
     return (num !== null) ? `${fragment.tag}_${num}` : `${fragment.tag}[${fragment.nth ?? "1"}]`;
 };
 
-export const targetPathToElm = (targetPath: string, resolveTag?: (tag: string) => string | null): string | null => {
-    const pathFragments: ElementPathFragment[] = [];
-    for (const segment of targetPath === "" ? [] : targetPath.split("/")) {
-        const rawTag = /^[^=[\]]+/.exec(segment)?.[0] ?? "";
-        if (rawTag === "Law") continue;
-
-        let result = parsePath(segment);
-        if (!result.ok) {
-            const tag = resolveTag?.(rawTag) ?? null;
-            if (tag === null) break;
-            result = parsePath(`${tag}${segment.slice(rawTag.length)}`);
-            if (!result.ok) break;
-        }
-        pathFragments.push(...result.value.filter((f): f is ElementPathFragment => f.type !== "LAW"));
-    }
+export const targetPathToElm = (targetPath: string): string | null => {
+    const result = parsePath(targetPath);
+    if (!result.ok) return null;
+    const pathFragments = result.value.filter((f): f is ElementPathFragment => f.type !== "LAW");
     if (pathFragments.length === 0) return null;
 
     const elmFragments = pathFragments.map(pathFragmentToElmFragment);

@@ -4,7 +4,11 @@ import { analyze } from "../../analyzer/index.ts";
 import type { Analysis } from "../../analyzer/index.ts";
 import xmlToEL from "../el/xmlToEL.ts";
 import { parse } from "../../parser/lawtext.ts";
-import { PointerEnv } from "./index.ts";
+import { PointerEnv, externalPathTagOf } from "./index.ts";
+import type { EL } from "../el/index.ts";
+import type { PointerTargetType } from "../el/controls/index.ts";
+import { ____PF, RelPos } from "../el/controls/index.ts";
+import parsePath from "../../path/v1/parse.ts";
 import { enumerateSentenceTexts, textOfSentenceText } from "../container/sentenceEnv.ts";
 
 const analyzeXML = async (xml: string) => analyze({ elToBeModified: xmlToEL(xml) as std.StdEL | std.__EL });
@@ -198,5 +202,147 @@ describe("Test PointerEnv.locate for SAME pointers (e.g. \"同項\")", () => {
         };
         assert.doesNotThrow(() => firstEnv.locate(locateOptions));
         assert.doesNotThrow(() => secondEnv.locate(locateOptions));
+    });
+});
+
+const assertTargetPathsParsable = (el: EL | string) => {
+    if (typeof el === "string") return;
+    if (el instanceof ____PF) {
+        const paths = (
+            (el.attr.targetPath !== undefined)
+                ? [el.attr.targetPath]
+                : (el.attr.targetPaths !== undefined)
+                    ? JSON.parse(el.attr.targetPaths) as string[]
+                    : []
+        );
+        for (const path of paths) {
+            if (path === "") continue;
+            assert.isTrue(parsePath(path).ok, `targetPath "${path}" of "${el.text()}" is not parsable`);
+        }
+    }
+    for (const child of el.children) assertTargetPathsParsable(child);
+};
+
+const findPFs = (el: EL | string, name: string): ____PF[] => {
+    if (typeof el === "string") return [];
+    if (el instanceof ____PF) return el.attr.name === name ? [el] : [];
+    return el.children.flatMap(c => findPFs(c, name));
+};
+
+describe("Test targetPath of external references", () => {
+
+    it("uses Subitem1 for a subitem after an item (二種接続料規則 第一条)", async () => {
+        const xml = makeLawXML(
+            "MinisterialOrdinance",
+            "平成二十八年総務省令第三十一号",
+            "第二種指定電気通信設備接続料規則",
+            ["この省令は、第二種指定電気通信設備との接続に関し当該第二種指定電気通信設備を設置する電気通信事業者（以下「事業者」という。）が取得すべき金額（以下「接続料」という。）に関して、電気通信事業法（以下「法」という。）第三十四条第三項第一号ロの総務省令で定める機能（以下「法定機能」という。）、法定機能ごとの適正な原価及び適正な利潤の算定方法並びに精算に関する事項を定め、もって法定機能ごとの接続料が、適正かつ明確に定められ、能率的な経営の下における適正な原価に適正な利潤を加えたものであることを確保することを目的とする。"],
+        );
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [fragment] = findPFs(el, "ロ");
+        assert.exists(fragment);
+        assert.strictEqual(fragment.attr.targetScope, "external");
+        assert.strictEqual(fragment.attr.targetLawNum, "昭和五十九年法律第八十六号");
+        assert.strictEqual(fragment.attr.targetPath, "Article=34/Paragraph=3/Item=1/Subitem1=2");
+    });
+
+    it("gives no targetPath to a sentence part such as \"前段\" (二種接続料規則 第六条第二項)", async () => {
+        const xml = makeLawXML(
+            "MinisterialOrdinance",
+            "平成二十八年総務省令第三十一号",
+            "第二種指定電気通信設備接続料規則",
+            ["この場合において、算定の基礎として用いる資産、負債及び純資産の額は、貸借対照表（接続会計規則第四条の規定により読み替えて準用する電気通信事業会計規則第五条第一項前段の規定に基づき作成する貸借対照表をいう。以下同じ。）に計上された期首及び期末の額の合計を二で除したものを用いるものとする。"],
+        );
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [paragraphFragment] = findPFs(el, "第一項");
+        assert.exists(paragraphFragment);
+        assert.strictEqual(paragraphFragment.attr.targetScope, "external");
+        assert.strictEqual(paragraphFragment.attr.targetPath, "Article=5/Paragraph=1");
+
+        const [partFragment] = findPFs(el, "前段");
+        assert.exists(partFragment);
+        assert.strictEqual(partFragment.attr.targetScope, "external");
+        assert.isUndefined(partFragment.attr.targetPath);
+        assert.deepStrictEqual(JSON.parse(partFragment.attr.targetTextFragments ?? "null"), ["第五条", "第一項", "前段"]);
+    });
+
+    it("uses the tag guessed from the name for an appended item (大都市法施行規則 第十二条第一項)", async () => {
+        const xml = `\
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Law Era="Showa" Lang="ja" LawType="MinisterialOrdinance" Num="20" Year="50">
+  <LawNum>昭和五十年建設省令第二十号</LawNum>
+  <LawBody>
+    <LawTitle>大都市地域における住宅及び住宅地の供給の促進に関する特別措置法施行規則</LawTitle>
+    <MainProvision>
+      <Article Num="12">
+        <ArticleTitle>第十二条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">特定土地区画整理事業にあつては、土地区画整理法施行規則別記様式第六（一）の「記事」欄には、同様式備考６によるもののほか、従前の土地又は換地処分後の土地につき、次に掲げる場合に、それぞれその旨を記載するものとする。</Sentence>
+          </ParagraphSentence>
+        </Paragraph>
+      </Article>
+    </MainProvision>
+    <AppdxStyle>
+      <AppdxStyleTitle WritingMode="vertical">別記様式第六</AppdxStyleTitle>
+    </AppdxStyle>
+  </LawBody>
+</Law>
+`;
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [fragment] = findPFs(el, "別記様式第六");
+        assert.exists(fragment);
+        assert.strictEqual(fragment.attr.targetScope, "external");
+        assert.strictEqual(fragment.attr.targetLawNum, "昭和三十年建設省令第五号");
+        assert.strictEqual(fragment.attr.num, "6");
+        assert.strictEqual(fragment.attr.targetPath, "AppdxStyle=6");
+    });
+});
+
+describe("Test externalPathTagOf", () => {
+    const makePF = (targetType: PointerTargetType, name: string) => new ____PF({ relPos: RelPos.NAMED, targetType, name, range: null });
+
+    it("decides the level of a subitem from the preceding path (e.g. \"第一号ロ(１)\")", () => {
+        assert.strictEqual(externalPathTagOf(makePF("SUBITEM", "ロ"), "Article=1/Paragraph=1/Item=1"), "Subitem1");
+        assert.strictEqual(externalPathTagOf(makePF("SUBITEM", "(１)"), "Article=1/Paragraph=1/Item=1/Subitem1=2"), "Subitem2");
+        assert.strictEqual(externalPathTagOf(makePF("SUBITEM", "ｉ"), "Article=1/Item=1/Subitem1=2/Subitem2=1/Subitem3=1/Subitem4=1/Subitem5=1/Subitem6=1/Subitem7=1/Subitem8=1/Subitem9=1"), "Subitem10");
+    });
+
+    it("gives no tag to a subitem that does not follow an item", () => {
+        assert.isNull(externalPathTagOf(makePF("SUBITEM", "ノ"), "Article=5"));
+        assert.isNull(externalPathTagOf(makePF("SUBITEM", "ロ"), ""));
+        assert.isNull(externalPathTagOf(makePF("SUBITEM", "ｉ"), "Article=1/Item=1/Subitem1=2/Subitem2=1/Subitem3=1/Subitem4=1/Subitem5=1/Subitem6=1/Subitem7=1/Subitem8=1/Subitem9=1/Subitem10=1"));
+    });
+
+    it("guesses the tag of an appended item from its name only at the top", () => {
+        assert.strictEqual(externalPathTagOf(makePF("APPDX", "別表第二"), ""), "AppdxTable");
+        assert.strictEqual(externalPathTagOf(makePF("APPDX", "別記様式第六"), ""), "AppdxStyle");
+        assert.strictEqual(externalPathTagOf(makePF("APPDX", "附則別表第一"), ""), "SupplProvision/SupplProvisionAppdxTable");
+        assert.isNull(externalPathTagOf(makePF("APPDX", "付録第一"), ""));
+        assert.isNull(externalPathTagOf(makePF("APPDX", "別表第二"), "Article=1"));
+    });
+
+    it("gives no tag to the target types without a path fragment", () => {
+        for (const targetType of ["FIRSTPART", "LATTERPART", "MAINPART", "PROVISO", "TableStruct"] as const) {
+            assert.isNull(externalPathTagOf(makePF(targetType, "前段"), "Article=1/Paragraph=1"), targetType);
+        }
+
+        assert.isNull(externalPathTagOf(makePF(undefined as unknown as PointerTargetType, "第二表"), "AppdxStyle=2"));
+    });
+
+    it("uses the target types that are tags as they are", () => {
+        assert.strictEqual(externalPathTagOf(makePF("Chapter", "第二章"), ""), "Chapter");
+        assert.strictEqual(externalPathTagOf(makePF("Article", "第三条"), ""), "Article");
+        assert.strictEqual(externalPathTagOf(makePF("SupplProvision", "附則"), ""), "SupplProvision");
     });
 });

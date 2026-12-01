@@ -325,6 +325,60 @@ export type AppdxItemTitle =
 export const isAppdxItemTitle = (el: EL | string): el is AppdxItemTitle =>
     typeof el !== "string" && (appdxItemTitleTags as readonly string[]).includes(el.tag);
 
+export const appdxItemTagByNamePrefix: readonly [prefix: string, tag: (typeof appdxItemTags)[number]][] = [
+    ["別記様式", "AppdxStyle"],
+    ["別紙様式", "AppdxStyle"],
+    ["別記書式", "AppdxFormat"],
+    ["別紙書式", "AppdxFormat"],
+    ["別表", "AppdxTable"],
+    ["様式", "AppdxStyle"],
+    ["書式", "AppdxFormat"],
+    ["別紙", "AppdxFormat"],
+    ["別図", "AppdxFig"],
+    ["別記", "AppdxNote"],
+];
+
+
+export const appdxItemTagByNameSuffix: readonly [suffix: string, tag: (typeof appdxItemTags)[number]][] = [
+    ["様式", "AppdxStyle"],
+    ["書式", "AppdxFormat"],
+];
+
+const reNumFirstAppdxItemName = new RegExp(`^(第[^号]+号(?:[のノ][^${appdxItemTagByNameSuffix.map(([s]) => s[0]).join("")}]+)?)(${appdxItemTagByNameSuffix.map(([s]) => s).join("|")})(.*)$`);
+
+
+export const parseAppdxItemName = (name: string): {
+    tag: (typeof appdxItemTags)[number] | (typeof supplProvisionAppdxItemTags)[number] | null,
+    numName: string,
+} | null => {
+    const supplProvisionPrefix = "附則";
+    const isSupplProvision = name.startsWith(supplProvisionPrefix);
+    const restName = isSupplProvision ? name.slice(supplProvisionPrefix.length) : name;
+    const parsed = ((): { tag: (typeof appdxItemTags)[number], numName: string } | null => {
+        const matchedPrefix = appdxItemTagByNamePrefix.find(([prefix]) => restName.startsWith(prefix));
+        if (matchedPrefix) {
+            const [prefix, tag] = matchedPrefix;
+            return { tag, numName: restName.slice(prefix.length) };
+        }
+        const m = reNumFirstAppdxItemName.exec(restName);
+        if (m) {
+            const tag = appdxItemTagByNameSuffix.find(([suffix]) => suffix === m[2])?.[1];
+            if (tag) return { tag, numName: `${m[1]}${m[3]}` };
+        }
+        return null;
+    })();
+    if (!parsed) return null;
+    const { tag, numName } = parsed;
+    if (!isSupplProvision) return { tag, numName };
+    const supplProvisionTag = `SupplProvision${tag}`;
+    return {
+        tag: (supplProvisionAppdxItemTags as readonly string[]).includes(supplProvisionTag)
+            ? supplProvisionTag as (typeof supplProvisionAppdxItemTags)[number]
+            : null,
+        numName,
+    };
+};
+
 export const supplProvisionAppdxItemTags = [
     "SupplProvisionAppdxTable",
     "SupplProvisionAppdxStyle",

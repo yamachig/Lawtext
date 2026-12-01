@@ -1,4 +1,5 @@
 import { parseNamedNum } from "../../law/num.ts";
+import { parseAppdxItemName } from "../../law/std/helpers.ts";
 // import { lawNumLikeToLawNum } from "../../law/lawNum.ts";
 import type * as std from "../../law/std/index.ts";
 import type { SentenceEnv } from "../../node/container/sentenceEnv.ts";
@@ -61,7 +62,12 @@ const getPointerEnvsForEL = (
 
                 const fragments = pointer.fragments();
                 for (const fragment of fragments) {
-                    const num = parseNamedNum(fragment.attr.name);
+                    // The number of an appended item follows its prefix (e.g. "別表第二" -> "2", "別表" -> none).
+                    const num = (
+                        (fragment.attr.targetType === "APPDX")
+                            ? parseNamedNum(parseAppdxItemName(fragment.attr.name)?.numName ?? "")
+                            : parseNamedNum(fragment.attr.name)
+                    );
                     if (num) fragment.attr.num = num;
                 }
 

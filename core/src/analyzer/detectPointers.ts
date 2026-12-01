@@ -85,7 +85,7 @@ export const detectPointers = (elToBeModified: EL): WithErrorValue<AppdxPointer[
         const digitsName = origName
             ?.replace(/(?<=[^(（])(?:[(（](?![0123456789０１２３４５６７８９〇一二三四五六七八九十百千]+[)）])[^)）]+[)）])+$/g, "")
             .split(/\s+/g)[0]
-            .replace(/^[(（]([^)）]+)[)）]$/, m => m[1]);
+            .replace(/^[(（]([^)）]+)[)）]$/, (_, inner: string) => inner);
         appdxPointers.push({
             pointerText: digitsName,
             el,

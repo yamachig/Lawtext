@@ -38,6 +38,13 @@ export type PointerTargetType = (
     // | "INFERIOR" // e.g. "の規定に基づく命令"
 );
 
+export const sentencePartTargetTypes: ReadonlySet<PointerTargetType> = new Set<PointerTargetType>([
+    "FIRSTPART",
+    "LATTERPART",
+    "MAINPART",
+    "PROVISO",
+]);
+
 export interface PFOptions {
     relPos: RelPos;
     targetType: PointerTargetType;

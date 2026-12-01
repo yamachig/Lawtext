@@ -3,8 +3,8 @@ import React from "react";
 import type { HTMLComponentProps, WrapperComponentProps } from "lawtext/dist/src/renderer/common/html.js";
 import { withKey } from "lawtext/dist/src/renderer/common/index.js";
 import { HTMLSentenceChildrenRun } from "lawtext/dist/src/renderer/rules/sentenceChildrenRun.js";
-import type { ____Pointer, PointerTargetType } from "lawtext/dist/src/node/el/controls/index.js";
-import { ____PF } from "lawtext/dist/src/node/el/controls/index.js";
+import type { ____Pointer } from "lawtext/dist/src/node/el/controls/index.js";
+import { ____PF, sentencePartTargetTypes } from "lawtext/dist/src/node/el/controls/index.js";
 import PeekView from "./PeekView.tsx";
 import ContainersView from "./ContainersView.tsx";
 import type { ElawsPartialLawViewProps } from "./ElawsPartialLawView.tsx";
@@ -13,32 +13,17 @@ import { HTMLAnyELs } from "lawtext/dist/src/renderer/rules/any.js";
 import * as std from "lawtext/dist/src/law/std/index.js";
 
 
-const appdxTagByNamePrefix: [prefix: string, tag: string][] = [
-    ["別表", "AppdxTable"],
-    ["別記様式", "AppdxStyle"],
-    ["別記書式", "AppdxFormat"],
-    ["別図", "AppdxFig"],
-    ["付録", "Appdx"],
-];
-
 interface ExternalTarget {
     elm: string,
     textFragments: string[],
     lawTitle?: string,
 }
 
-const getExternalTarget = (fragment: ____PF, fragmentsBefore: ____PF[]): ExternalTarget | null => {
+const getExternalTarget = (fragment: ____PF): ExternalTarget | null => {
     const targetPath = fragment.attr.targetPath;
     if (targetPath === undefined) return null;
 
-    const resolveTag = (tag: string) => {
-        if (tag !== "APPDX") return null;
-        const appdxFragment = [fragment, ...fragmentsBefore].find(f => f.attr.targetType === "APPDX");
-        if (!appdxFragment) return null;
-        const appdxName = appdxFragment.text();
-        return appdxTagByNamePrefix.find(([prefix]) => appdxName.startsWith(prefix))?.[1] ?? null;
-    };
-    const elm = targetPathToElm(targetPath, resolveTag);
+    const elm = targetPathToElm(targetPath);
     if (!elm) return null;
 
     const textFragments = fragment.attr.targetTextFragments ? JSON.parse(fragment.attr.targetTextFragments) as string[] : [];
@@ -50,15 +35,8 @@ const getExternalTarget = (fragment: ____PF, fragmentsBefore: ____PF[]): Externa
     };
 };
 
-const noPeekTargetTypes = new Set<PointerTargetType>([
-    "FIRSTPART",
-    "LATTERPART",
-    "MAINPART",
-    "PROVISO",
-]);
-
 const isNoPeekFragment = (fragment: ____PF): boolean => {
-    return noPeekTargetTypes.has(fragment.attr.targetType);
+    return sentencePartTargetTypes.has(fragment.attr.targetType);
 };
 
 const getTargetTextFragments = (fragment: ____PF): string[] | undefined => {
@@ -104,20 +82,16 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
 
     if (targetScope === "external") {
         let target: ExternalTarget | null = null;
-        const fragmentsBefore: ____PF[] = [];
         for (const child of el.children) {
             const lawNum = (child instanceof ____PF) ? child.attr.targetLawNum : undefined;
             if (!(child instanceof ____PF) || !lawNum) {
                 runs.push(<HTMLSentenceChildrenRun els={[child]} {...{ htmlOptions }} />);
-                if (child instanceof ____PF) fragmentsBefore.push(child);
                 continue;
             }
 
-            // Keep the previous target if the fragment has no targetPath (e.g. "各号").
             if (child.attr.targetPath !== undefined) {
-                target = getExternalTarget(child, fragmentsBefore);
+                target = getExternalTarget(child);
             }
-            fragmentsBefore.push(child);
 
             if (isNoPeekFragment(child)) {
                 runs.push(<HTMLSentenceChildrenRun els={[child]} {...{ htmlOptions }} />);

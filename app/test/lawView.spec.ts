@@ -90,6 +90,19 @@ html,body {
     await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
 });
 
+test("test peekView of an external subitem", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:428M60000008031");
+
+    const a_1 = page.getByText(/^第一条　この省令は、第二種指定電気通信設備との接続に関し/);
+    await a_1.getByText(/^ロ$/).first().click();
+    await expect(a_1).toHaveText(/第三十四条第三項第一号ロ　総務省令で定める機能ごとの第二種指定電気通信設備を設置する電気通信事業者が取得すべき金額/, { timeout: 10000 });
+    await expect(a_1).not.toHaveText(/技術的及び経済的に可能な接続箇所/);
+
+    await testInfo.attach("a_1", { body: await page.screenshot(), contentType: "image/png" });
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
 test("test navigation", async ({ page }, testInfo) => {
     await page.goto("/");
     await page.addStyleTag({ content: `

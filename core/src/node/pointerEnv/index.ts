@@ -9,8 +9,9 @@ import { enumerateSentenceTexts, sentenceTextPosLt as posLt } from "../container
 import { EL } from "../el/index.ts";
 import type { ____Declaration, ____PF, ____Pointer } from "../el/controls/index.ts";
 import { ____LawRef, ____VarRef, __Parentheses } from "../el/controls/index.ts";
-import { RelPos } from "../el/controls/index.ts";
+import { RelPos, sentencePartTargetTypes } from "../el/controls/index.ts";
 import makePath from "../../path/v1/make.ts";
+import { articleGroupTags, parseAppdxItemName, paragraphItemTags, supplProvisionAppdxItemTags } from "../../law/std/helpers.ts";
 import { makeTextFragments } from "./textFragments.ts";
 
 export interface InternalLocatedInfo {
@@ -110,6 +111,31 @@ const resolveLawRefFromEL = (
 
     return null;
 };
+
+
+export const externalPathTagOf = (fragment: ____PF, parentPath: string): string | null => {
+    const { targetType } = fragment.attr;
+    if (targetType === "SUBITEM") {
+        const parentTag = /^[A-Za-z]+\d*/.exec(parentPath.split("/").at(-1) ?? "")?.[0] ?? null;
+        if (parentTag === null) return null;
+        const parentIndex = (paragraphItemTags as readonly string[]).indexOf(parentTag);
+        if (parentIndex < paragraphItemTags.indexOf("Item")) return null;
+        return paragraphItemTags[parentIndex + 1] ?? null;
+    } else if (targetType === "APPDX") {
+        if (parentPath !== "") return null;
+        const tag = parseAppdxItemName(fragment.attr.name)?.tag ?? null;
+        if (tag === null) return null;
+        return (supplProvisionAppdxItemTags as readonly string[]).includes(tag)
+            ? `SupplProvision/${tag}`
+            : tag;
+    } else if ((externalPathTagTargetTypes as readonly string[]).includes(targetType)) {
+        return targetType;
+    } else {
+        return null;
+    }
+};
+
+const externalPathTagTargetTypes = [...articleGroupTags, "Article", "Paragraph", "Item", "SupplProvision"] as const;
 
 export class PointerEnv {
     public namingParent: PointerEnv | null = null;
@@ -235,12 +261,12 @@ export class PointerEnv {
                     .slice(0, Math.max(0, fqPrefixFragments.length - skipSameCount))
                     .filter(f => f.attr.targetType !== "Law")
                     .map(f => f.attr.name);
-                const lastPrefixFragment = (
-                    this.located.fqPrefixFragments.length > 0
-                        ? this.located.fqPrefixFragments[this.located.fqPrefixFragments.length - 1]
-                        : null
+                const lastPrefixFragment = this.located.fqPrefixFragments.findLast(f => !sentencePartTargetTypes.has(f.attr.targetType)) ?? null;
+                let currentPath: string | null = (
+                    lastPrefixFragment
+                        ? (lastPrefixFragment.attr.targetPath ?? null)
+                        : ""
                 );
-                let currentPath = lastPrefixFragment?.attr.targetPath ?? "";
                 for (const [i, fragment] of this.pointer.fragments().entries()) {
                     fragment.attr.targetScope = "external";
                     fragment.attr.targetLawNum = lawNum;
@@ -254,10 +280,28 @@ export class PointerEnv {
                     fragment.attr.targetTextFragments = JSON.stringify(textFragments);
                     if (i < this.located.skipSameCount) {
                         const fqFragment = this.located.fqPrefixFragments[this.located.fqPrefixFragments.length - this.located.skipSameCount + i] as ____PF | undefined;
-                        currentPath = fqFragment?.attr.targetPath ?? "";
-                        fragment.attr.targetPath = currentPath;
+                        currentPath = (
+                            (fragment.attr.targetType === "Law")
+                                ? ""
+                                : (fqFragment?.attr.targetPath ?? null)
+                        );
+                        if (currentPath !== null) fragment.attr.targetPath = currentPath;
                     } else if (fragment.attr.relPos !== "EACH") {
-                        currentPath = `${currentPath}${currentPath === "" ? "" : "/"}${fragment.attr.targetType}${fragment.attr.num ? ("=" + fragment.attr.num) : "[1]"}`;
+                        if (sentencePartTargetTypes.has(fragment.attr.targetType)) {
+                            continue;
+                        }
+                        if (fragment.attr.targetType === "Law") {
+                            currentPath = "";
+                            fragment.attr.targetPath = currentPath;
+                            continue;
+                        }
+                        if (currentPath === null) continue;
+                        const tag = externalPathTagOf(fragment, currentPath);
+                        if (tag === null) {
+                            currentPath = null;
+                            continue;
+                        }
+                        currentPath = `${currentPath}${currentPath === "" ? "" : "/"}${tag}${fragment.attr.num ? ("=" + fragment.attr.num) : "[1]"}`;
                         fragment.attr.targetPath = currentPath;
                     }
                 }
