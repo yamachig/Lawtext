@@ -1,4 +1,3 @@
-import { digitsToKanjiNum } from "../law/num.ts";
 import * as std from "../law/std/index.ts";
 import { isSentenceLike } from "../node/container/sentenceEnv.ts";
 import type { EL } from "../node/el/index.ts";
@@ -82,18 +81,14 @@ export const detectPointers = (elToBeModified: EL): WithErrorValue<AppdxPointer[
         const origName = el.children.find(c => std.isAppdxItemTitle(c) || std.isSupplProvisionAppdxItemTitle(c))?.text();
         if (!origName) continue;
 
-        const digitsName = origName
-            ?.replace(/(?<=[^(（])(?:[(（](?![0123456789０１２３４５６７８９〇一二三四五六七八九十百千]+[)）])[^)）]+[)）])+$/g, "")
-            .split(/\s+/g)[0]
-            .replace(/^[(（]([^)）]+)[)）]$/, (_, inner: string) => inner);
+        const digitsName = std.appdxItemNameOfTitle(origName);
         appdxPointers.push({
             pointerText: digitsName,
             el,
         });
         stopChars.add(digitsName[0]);
 
-        const kanjiNumName = digitsName
-            ?.replace(/[0123456789０１２３４５６７８９]+/g, digitsToKanjiNum);
+        const kanjiNumName = std.kanjiNumAppdxItemName(digitsName);
         if (digitsName !== kanjiNumName) {
             appdxPointers.push({
                 pointerText: kanjiNumName,

@@ -1,5 +1,6 @@
 /* eslint-disable @stylistic/quote-props */
 import type { EL } from "../../node/el/index.ts";
+import { digitsToKanjiNum } from "../num.ts";
 import type * as std from "./stdEL.ts";
 
 export enum Era {
@@ -378,6 +379,18 @@ export const parseAppdxItemName = (name: string): {
         numName,
     };
 };
+
+export const appdxItemNameOfTitle = (title: string): string => title
+    .replace(/(?<=[^(（])(?:[(（](?![0123456789０１２３４５６７８９〇一二三四五六七八九十百千]+[)）])[^)）]+[)）])+$/g, "")
+    .split(/\s+/g)[0]
+    .replace(/^[(（]([^)）]+)[)）]$/, (_, inner: string) => inner);
+
+export const kanjiNumAppdxItemName = (name: string): string => name
+    .replace(/[0123456789０１２３４５６７８９]+/g, digits => digitsToKanjiNum(digits, "non-positional"));
+
+export const appdxItemTitleMatchesName = (title: string, name: string): boolean => (
+    kanjiNumAppdxItemName(appdxItemNameOfTitle(title)) === kanjiNumAppdxItemName(name)
+);
 
 export const supplProvisionAppdxItemTags = [
     "SupplProvisionAppdxTable",

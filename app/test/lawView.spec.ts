@@ -191,6 +191,122 @@ html,body {
     }
 });
 
+const recordLawDataElms = (page: import("@playwright/test").Page): (string | null)[] => {
+    const elms: (string | null)[] = [];
+    page.on("request", request => {
+        const url = new URL(request.url());
+        if (url.host === "laws.e-gov.go.jp" && url.pathname.startsWith("/api/2/law_data/")) elms.push(url.searchParams.get("elm"));
+    });
+    return elms;
+};
+
+test("test peekView of an external appendix item with the Num attribute", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:409CO0000000346");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const cell = page.getByText(/^ト　森林法（昭和二十六年法律第二百四十九号）第百九十三条に規定する林道の開設又は拡張の事業であって、森林法施行令（昭和二十六年政令第二百七十六号）別表第三/);
+    await cell.getByText(/^別表第三$/).first().click();
+    await expect(cell).toHaveText(/別表第三（第十二条関係）/, { timeout: 10000 });
+    expect(elms).toEqual(["AppdxTable_3"]);
+
+    await testInfo.attach("cell", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an external appendix item by the order of appearance", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:420M60000200024");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const a_1 = page.getByText(/^第一条　環境影響評価法施行令（平成九年政令第三百四十六号。以下「令」という。）別表第一/);
+    await a_1.getByText(/^別表第一$/).first().click();
+    await expect(a_1).toHaveText(/別表第一（第一条、第三条、第七条関係）/, { timeout: 10000 });
+    expect(elms).toEqual(["AppdxTable_1", "AppdxTable[1]"]);
+
+    await testInfo.attach("a_1", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an external appendix item found by the title in the whole law", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:346CO0000000264");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const a_5 = page.getByText(/^第五条　法第二条第五号の政令で定める施設は、大気汚染防止法施行令別表第二/);
+    await a_5.getByText(/^別表第二$/).first().click();
+    await expect(a_5).toHaveText(/別表第二（第三条関係）/, { timeout: 20000 });
+    await expect(a_5).not.toHaveText(/別表第一の二/);
+    expect(elms).toEqual(["AppdxTable_2", "AppdxTable[2]", null]);
+
+    await testInfo.attach("a_5", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an external appendix item consisting of multiple elements", async ({ page }, testInfo) => {
+    test.slow();
+    await page.goto("/#/v1:347M50002000032/a=100");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+
+    const a_100 = page.getByText(/^第百条　法に基づく省令に定める様式（様式第十一号、様式第十二号、様式第二十一号の二の二、様式第二十一号の七、鉛則様式第三号/);
+    await a_100.getByText(/^様式第三号$/).first().click();
+    await expect(a_100).toHaveText(/様式第３号（第５５条関係）（表面）.*様式第３号（第５５条関係）（裏面）/, { timeout: 20000 });
+
+    await testInfo.attach("a_100", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an item inside an external appendix item", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:346CO0000000264/a=5_3");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const a_5_3 = page.getByText(/^第五条の三　法第二条第七号の政令で定める施設は、ダイオキシン類対策特別措置法施行令（平成十一年政令第四百三十三号）別表第一第一号/);
+    await a_5_3.getByText(/^第一号$/).first().click();
+    await expect(a_5_3).toHaveText(/別表第一第一号\s*焼結鉱/, { timeout: 10000 });
+    expect(elms).toEqual(["AppdxTable_1-AppdxTableTitle", "AppdxTable[1]-AppdxTableTitle", "AppdxTable[1]-Item_1"]);
+
+    await testInfo.attach("a_5_3", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an item inside an external appendix item whose Num attribute differs from the title", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:346CO0000000264/a=3");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const a_3 = page.getByText(/^第三条　法第二条第二号の政令で定める施設は、水質汚濁防止法施行令（昭和四十六年政令第百八十八号）別表第一第二号/);
+    await a_3.getByText(/^第二号$/).nth(1).click();
+    await expect(a_3).toHaveText(/別表第一第二号\s*畜産食料品製造業/, { timeout: 10000 });
+    await expect(a_3).not.toHaveText(/豚房施設/);
+    expect(elms).toEqual(["AppdxTable_1-AppdxTableTitle", "AppdxTable[1]-AppdxTableTitle", "AppdxTable[1]-Item_2", "AppdxTable[1]"]);
+
+    await testInfo.attach("a_3", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test peekView of an item inside an external appendix item found by the title in the whole law", async ({ page }, testInfo) => {
+    test.slow();
+    await page.goto("/#/v1:347M50002000032/a=560");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+    const elms = recordLawDataElms(page);
+
+    const a_560 = page.getByText(/^第五百六十条　事業者は、鋼管足場に使用する鋼管のうち、令別表第八第一号/);
+    await a_560.getByText(/^第一号$/).first().click();
+    await expect(a_560).toHaveText(/別表第八第一号\s*わく組足場用の部材/, { timeout: 20000 });
+    expect(elms).toEqual(["AppdxTable_8-AppdxTableTitle", "AppdxTable[8]-AppdxTableTitle", null]);
+
+    await testInfo.attach("a_560", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
 test("test lazy loading of attached files", async ({ page }, testInfo) => {
     const apiRequests: URL[] = [];
     page.on("request", request => {

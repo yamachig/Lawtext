@@ -13,23 +13,17 @@ import { HTMLAnyELs } from "lawtext/dist/src/renderer/rules/any.js";
 import * as std from "lawtext/dist/src/law/std/index.js";
 
 
-interface ExternalTarget {
-    elm: string,
-    textFragments: string[],
-    lawTitle?: string,
-}
+type ExternalTarget = Omit<ElawsPartialLawViewProps, "lawNum">;
 
 const getExternalTarget = (fragment: ____PF): ExternalTarget | null => {
     const targetPath = fragment.attr.targetPath;
     if (targetPath === undefined) return null;
-
-    const elm = targetPathToElm(targetPath);
-    if (!elm) return null;
+    if (!targetPathToElm(targetPath)) return null;
 
     const textFragments = fragment.attr.targetTextFragments ? JSON.parse(fragment.attr.targetTextFragments) as string[] : [];
 
     return {
-        elm,
+        targetPath,
         textFragments,
         lawTitle: fragment.attr.targetSuggestedLawTitle,
     };
