@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { styled, createGlobalStyle } from "styled-components";
 import { HTMLLaw } from "lawtext/dist/src/renderer/rules/law.js";
 import type { LawtextAppPageStateStruct, OrigSetLawtextAppPageState } from "../LawtextAppPageState.ts";
@@ -12,7 +13,7 @@ import ControlGlobalStyle from "./controls/ControlGlobalStyle.tsx";
 import { parse as parsePath } from "lawtext/dist/src/path/v1/parse.js";
 import type { PathFragment } from "lawtext/dist/src/path/v1/common.js";
 import { locate as locatePath } from "lawtext/dist/src/path/v1/locate.js";
-import { scrollToLawAnchor } from "../../actions/scroll.ts";
+import { restoreScrollTopFromHistory, scrollToLawAnchor } from "../../actions/scroll.ts";
 import { HTMLParagraphItemMenuCSS } from "./controls/WrapHTMLParagraphItem.tsx";
 import { HTMLToplevelAndArticlesMenuCSS } from "./controls/WrapHTMLToplevelAndArticles.tsx";
 import { HTMLAmendSupplProvisionsCSS } from "./controls/WrapHTMLAmendSupplProvisions.tsx";
@@ -44,10 +45,11 @@ export const LawView: React.FC<LawtextAppPageStateStruct> = props => {
 
     const MemoLawDataComponent = React.useMemo(() => React.memo(LawDataComponent), []);
 
-    const [prevPath, setPrevPath] = useState("");
+    const { key: locationKey } = useLocation();
+    const [scrolledLocationKey, setScrolledLocationKey] = useState<string | null>(null);
     React.useEffect(() => {
-        if (prevPath !== origState.navigatedPath) {
-            if (origState.law) {
+        if (scrolledLocationKey !== locationKey && origState.navigatedPath === props.path.trim()) {
+            if (origState.law && !restoreScrollTopFromHistory()) {
 
                 let restPath: PathFragment[] | null = null;
 
@@ -81,9 +83,9 @@ export const LawView: React.FC<LawtextAppPageStateStruct> = props => {
                     }
                 }
             }
-            setPrevPath(origState.navigatedPath);
+            setScrolledLocationKey(locationKey);
         }
-    }, [prevPath, origState.navigatedPath, origState.law]);
+    }, [scrolledLocationKey, locationKey, origState.navigatedPath, props.path, origState.law]);
 
     const firstPart = props.origState.navigatedPath.split("/")[0];
 

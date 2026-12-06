@@ -10,6 +10,7 @@ import ContainersView from "./ContainersView.tsx";
 import type { ElawsPartialLawViewProps } from "./ElawsPartialLawView.tsx";
 import ElawsPartialLawView, { targetPathToElm } from "./ElawsPartialLawView.tsx";
 import { HTMLAnyELs } from "lawtext/dist/src/renderer/rules/any.js";
+import PeekLinkBox, { externalPeekLinkHref } from "./PeekLink.tsx";
 import * as std from "lawtext/dist/src/law/std/index.js";
 
 
@@ -44,6 +45,16 @@ const getTargetContainerIDs = (fragment: ____PF): string[] | null => {
         return [fragment.attr.targetContainerID];
     } else if (fragment.attr.targetContainerIDs !== undefined) {
         return JSON.parse(fragment.attr.targetContainerIDs) as string[];
+    } else {
+        return null;
+    }
+};
+
+const getTargetPaths = (fragment: ____PF): string[] | null => {
+    if (fragment.attr.targetPath !== undefined) {
+        return [fragment.attr.targetPath];
+    } else if (fragment.attr.targetPaths !== undefined) {
+        return JSON.parse(fragment.attr.targetPaths) as string[];
     } else {
         return null;
     }
@@ -92,7 +103,11 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
             } else if (child.attr.targetType === "Law") {
                 const lawTitle = child.attr.targetSuggestedLawTitle;
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
-                    return <ExternalLawView lawNum={lawNum} lawTitle={lawTitle} htmlOptions={props.htmlOptions} />;
+                    return (
+                        <PeekLinkBox target={{ scope: "external", href: externalPeekLinkHref(lawNum, undefined) }}>
+                            <ExternalLawView lawNum={lawNum} lawTitle={lawTitle} htmlOptions={props.htmlOptions} />
+                        </PeekLinkBox>
+                    );
                 };
                 runs.push(<PeekView ChildComponent={ChildComponent} sentenceChildren={child.children} {...{ htmlOptions }} />);
             } else if (target) {
@@ -100,8 +115,13 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
                     lawNum,
                     ...target,
                 };
+                const href = externalPeekLinkHref(lawNum, target.targetPath);
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
-                    return <ElawsPartialLawView {...elawsPartialLawViewProps} {...{ htmlOptions: props.htmlOptions }} />;
+                    return (
+                        <PeekLinkBox target={{ scope: "external", href }}>
+                            <ElawsPartialLawView {...elawsPartialLawViewProps} {...{ htmlOptions: props.htmlOptions }} />
+                        </PeekLinkBox>
+                    );
                 };
                 runs.push(<PeekView ChildComponent={ChildComponent} sentenceChildren={child.children} {...{ htmlOptions }} />);
             } else {
@@ -113,8 +133,9 @@ export const Pointer = (props: HTMLComponentProps & ____PointerProps) => {
             const containerIDs = (child instanceof ____PF) ? getTargetContainerIDs(child) : null;
             if ((child instanceof ____PF) && containerIDs && !isNoPeekFragment(child)) {
                 const textFragments = getTargetTextFragments(child);
+                const targetPaths = getTargetPaths(child);
                 const ChildComponent: React.FC<HTMLComponentProps> = props => {
-                    return <ContainersView containerIDs={containerIDs} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
+                    return <ContainersView containerIDs={containerIDs} targetPaths={targetPaths} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
                 };
                 runs.push(<PeekView ChildComponent={ChildComponent} sentenceChildren={child.children} {...{ htmlOptions }} />);
             } else {

@@ -13,6 +13,7 @@ import PeekView from "./PeekView.tsx";
 import Pointer from "./Pointer.tsx";
 import LawNum from "./LawNum.tsx";
 import { makeTextFragments } from "lawtext/dist/src/node/pointerEnv/textFragments.js";
+import { make as makePath } from "lawtext/dist/src/path/v1/make.js";
 
 
 export const WrapHTMLControlRun: React.FC<WrapperComponentProps> = props => {
@@ -31,8 +32,9 @@ export const WrapHTMLControlRun: React.FC<WrapperComponentProps> = props => {
         const declContainer = analysis.sentenceEnvs[declaration.nameSentenceTextRange.start.sentenceIndex].container;
         const containerID = declContainer.containerID;
         const textFragments = makeTextFragments(declContainer, { namedTextByContainer: new Map() });
+        const targetPaths = [makePath(declContainer, { useAlias: false })];
         const ChildComponent: React.FC<HTMLComponentProps> = props => {
-            return <ContainersView containerIDs={[containerID]} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
+            return <ContainersView containerIDs={[containerID]} targetPaths={targetPaths} textFragments={textFragments} {...{ htmlOptions: props.htmlOptions }} />;
         };
         return <PeekView ChildComponent={ChildComponent} sentenceChildren={sentenceChildren} {...{ htmlOptions }} />;
 

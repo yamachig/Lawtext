@@ -6,7 +6,7 @@ import type { EL } from "lawtext/dist/src/node/el/index.js";
 import type { LawtextAppPageStateStruct } from "./LawtextAppPageState.ts";
 import { downloadDocx as origDownloadDocx, downloadLawtext, downloadXml } from "../actions/download.ts";
 import { openFile } from "../actions/openFile.ts";
-import { scrollToLawAnchor } from "../actions/scroll.ts";
+import { saveScrollTopToHistory, scrollToLawAnchor } from "../actions/scroll.ts";
 import type { Container } from "lawtext/dist/src/node/container/index.js";
 import { make as makePath } from "lawtext/dist/src/path/v1/make.js";
 import type { NavigateFunction } from "react-router-dom";
@@ -14,6 +14,7 @@ import getOnMessage from "../actions/getOnMessage.ts";
 import type { FigDataManagerOptions } from "lawtext/dist/src/renderer/common/docx/FigDataManager.js";
 import useSearchInput from "./useSearchInput.tsx";
 import { faGear } from "@fortawesome/free-solid-svg-icons";
+import FAIcon from "./FAIcon.tsx";
 import { getAmendSupplProvisionGroups, isAmendSupplProvision } from "lawtext/dist/src/renderer/rules/law.js";
 import { getAmendSupplProvisionsLabel } from "./LawView/controls/WrapHTMLAmendSupplProvisions.tsx";
 
@@ -96,15 +97,6 @@ const useDownloadOptions = () => {
     return [downloadOptions, updateDownloadOptions] as const;
 };
 
-const GearIcon: React.FC = () => {
-    const [width, height, , , svgPathData] = faGear.icon;
-    return (
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="currentColor" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" style={{ verticalAlign: "-0.15em" }}>
-            {(Array.isArray(svgPathData) ? svgPathData : [svgPathData]).map(d => <path key={d} d={d} />)}
-        </svg>
-    );
-};
-
 const DownloadOptionsDropdown: React.FC<{
     downloadOptions: DownloadOptions,
     updateDownloadOptions: (newOptions: Partial<DownloadOptions>) => void,
@@ -123,7 +115,7 @@ const DownloadOptionsDropdown: React.FC<{
                 title="保存設定"
                 aria-label="保存設定"
             >
-                <GearIcon />
+                <FAIcon icon={faGear} />
             </button>
             <div className="dropdown-menu" style={{ minWidth: "20rem", fontSize: ".875rem" }}>
                 <h6 className="dropdown-header">
@@ -186,6 +178,7 @@ const SidebarHead: React.FC<LawtextAppPageStateStruct> = props => {
 
     const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
+        saveScrollTopToHistory();
         navigate(`/${editingKey.replace("/", "")}`);
     };
 
@@ -375,8 +368,8 @@ const TOCItem: React.FC<{el: std.StdEL, indent: number, text: string} & TOCItemP
 
     if (path) {
         const onClick: React.MouseEventHandler<HTMLAnchorElement> = (e) => {
-            props.navigate(`/${props.firstPart}`);
-            scrollToLawAnchor(props.el.id.toString());
+            saveScrollTopToHistory();
+            props.navigate(`/${props.firstPart}/${path}`);
             e.preventDefault();
             return false;
         };
@@ -395,6 +388,7 @@ const TOCItem: React.FC<{el: std.StdEL, indent: number, text: string} & TOCItemP
 
     } else {
         const onClick = () => {
+            saveScrollTopToHistory();
             props.navigate(`/${props.firstPart}`);
             scrollToLawAnchor(props.el.id.toString());
         };

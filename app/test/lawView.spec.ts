@@ -103,6 +103,162 @@ test("test peekView of an external subitem", async ({ page }, testInfo) => {
     await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
 });
 
+const getScrollTop = (page: import("@playwright/test").Page) => page.locator(".law-anchor-scroll-box").evaluate(el => el.scrollTop);
+
+const scrollTo = async (page: import("@playwright/test").Page, scrollTop: number) => {
+    await page.locator(".law-anchor-scroll-box").evaluate((el, scrollTop) => { el.scrollTop = scrollTop; }, scrollTop);
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - scrollTop)).toBeLessThan(2);
+};
+
+test("test link in peekView of an internal reference", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:359AC0000000086");
+
+    const a_31__p_7 = page.getByText(/^７　総務大臣は、第一種指定電気通信設備を設置する電気通信事業者が第五項各号に掲げる行為を行つていると認めるとき、又は前項の委託を受けた子会社が前条第四項各号に掲げる行為若しくは第五項各号に掲げる行為を行つていると認めるときは、当該電気通信事業者に対し、同項各号に掲げる行為の停止若しくは変更を命じ、又は当該委託を受けた子会社による同条/);
+    await a_31__p_7.getByText(/^同条$/).first().click();
+    await expect(a_31__p_7).toHaveText(/第三十条　総務大臣は、総務省令で定めるところにより、/);
+
+    const link = a_31__p_7.locator(".lawtext-peek-link");
+    await expect(link).toHaveAttribute("href", "#/v1:359AC0000000086/Article=30");
+    await expect(link).not.toHaveAttribute("target");
+    await expect(link).toHaveAttribute("title", "参照先へ移動");
+
+    const scrollTopBefore = await getScrollTop(page);
+    await link.click();
+    await expect(page).toHaveURL(/#\/v1:359AC0000000086\/Article=30$/);
+    await expect(page.getByText(/^第三十条　総務大臣は、総務省令で定めるところにより、/).first()).toBeInViewport();
+
+    await testInfo.attach("a_30", { body: await page.screenshot(), contentType: "image/png" });
+
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - scrollTopBefore)).toBeGreaterThan(100);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/v1:359AC0000000086$/);
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - scrollTopBefore)).toBeLessThan(2);
+    await expect(a_31__p_7).toBeInViewport();
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test link in peekView of a variable reference", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:405AC0000000088");
+
+    const a_1 = page.getByText(/^第一条　この法律は、処分、行政指導及び届出に関する手続並びに命令等/);
+    await a_1.getByText(/^命令等$/).first().click();
+    await expect(a_1).toHaveText(/第二条第八号　命令等　内閣又は行政機関が定める次に掲げるものをいう。/);
+
+    const link = a_1.locator(".lawtext-peek-link");
+    await expect(link).toHaveAttribute("href", "#/v1:405AC0000000088/Article=2/Item=8");
+    await expect(link).not.toHaveAttribute("target");
+
+    await link.click();
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088\/Article=2\/Item=8$/);
+    await expect(page.getByText(/^八　命令等　内閣又は行政機関が定める次に掲げるものをいう。/)).toBeInViewport();
+
+    await testInfo.attach("a_2__p_1__i_8", { body: await page.screenshot(), contentType: "image/png" });
+
+    await a_1.getByText(/^命令等$/).first().click();
+    await expect(a_1.locator(".lawtext-peek-link")).toHaveCount(0);
+    await scrollTo(page, 0);
+    const a_1__p_2 = page.getByText(/^２　処分、行政指導及び届出に関する手続並びに命令等/);
+    await a_1__p_2.getByText(/^命令等$/).first().click();
+    const peekLink = a_1__p_2.locator(".lawtext-peek-link");
+    await peekLink.waitFor();
+    const scrollTopBeforeSecondMove = await getScrollTop(page);
+    await peekLink.click();
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088\/Article=2\/Item=8$/);
+    await expect(page.getByText(/^八　命令等　内閣又は行政機関が定める次に掲げるものをいう。/)).toBeInViewport();
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - scrollTopBeforeSecondMove)).toBeGreaterThan(100);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088\/Article=2\/Item=8$/);
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - scrollTopBeforeSecondMove)).toBeLessThan(2);
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test back after moving by the table of contents", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:405AC0000000088");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+
+    await scrollTo(page, 2000);
+
+    if (testInfo.project.name.includes("Mobile")) {
+        await page.getByTitle(/^サイドバーの表示を切り替える/).click();
+    }
+    const tocLink = page.getByRole("link", { name: /^第三十九条（意見公募手続）/ });
+    await tocLink.click();
+    if (testInfo.project.name.includes("Mobile")) {
+        await page.mouse.click((page.viewportSize()?.width ?? 300) - 10, 10);
+        await tocLink.waitFor({ state: "hidden" });
+    }
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088\/a=39$/);
+    await expect(page.getByText(/^第三十九条　命令等制定機関は、命令等を定めようとする場合には、/)).toBeInViewport();
+
+    await testInfo.attach("a_39", { body: await page.screenshot(), contentType: "image/png" });
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088$/);
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - 2000)).toBeLessThan(2);
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test back after moving to another law by the search", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:405AC0000000088");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+
+    await scrollTo(page, 2000);
+
+    const textbox = page.locator("input[placeholder='法令名か法令番号を検索']").first();
+    if (testInfo.project.name.includes("Mobile")) {
+        await page.getByTitle(/^サイドバーの表示を切り替える/).click();
+        await textbox.waitFor({ state: "visible" });
+    }
+    await textbox.focus();
+    await textbox.fill("国旗国歌法");
+    const dropdown = page.locator("ul.dropdown-menu").first();
+    await dropdown.getByText("国旗及び国歌に関する法律", { exact: true }).click();
+    await expect(page).toHaveURL(/#\/v1:411AC0000000127$/);
+    await page.locator(".law-title").getByText("国旗及び国歌に関する法律").waitFor({ state: "visible" });
+    if (testInfo.project.name.includes("Mobile")) {
+        await page.mouse.click((page.viewportSize()?.width ?? 300) - 10, 10);
+        await textbox.waitFor({ state: "hidden" });
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/#\/v1:405AC0000000088$/);
+    await page.locator(".law-title").getByText("行政手続法").waitFor({ state: "visible" });
+    await expect.poll(async () => Math.abs(await getScrollTop(page) - 2000)).toBeLessThan(2);
+
+    await testInfo.attach("back", { body: await page.screenshot(), contentType: "image/png" });
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
+test("test link in peekView of an external reference", async ({ page, context }, testInfo) => {
+    await page.goto("/#/v1:428M60000008031");
+
+    const a_1 = page.getByText(/^第一条　この省令は、第二種指定電気通信設備との接続に関し/);
+    await a_1.getByText(/^ロ$/).first().click();
+    await expect(a_1).toHaveText(/第三十四条第三項第一号ロ　総務省令で定める機能ごとの第二種指定電気通信設備を設置する電気通信事業者が取得すべき金額/, { timeout: 10000 });
+
+    const link = a_1.locator(".lawtext-peek-link");
+    await expect(link).toHaveAttribute("href", "#/昭和五十九年法律第八十六号/Article=34/Paragraph=3/Item=1/Subitem1=2");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(link).toHaveAttribute("title", "参照先を新しいタブで開く");
+
+    const [newPage] = await Promise.all([
+        context.waitForEvent("page"),
+        link.click(),
+    ]);
+    await expect(newPage.getByText(/^ロ　総務省令で定める機能ごとの第二種指定電気通信設備を設置する電気通信事業者が取得すべき金額/)).toBeInViewport({ timeout: 30000 });
+
+    await testInfo.attach("new page", { body: await newPage.screenshot(), contentType: "image/png" });
+    await expect(newPage.locator("body")).not.toContainText("エラーが発生しました：");
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
 test("test navigation", async ({ page }, testInfo) => {
     await page.goto("/");
     await page.addStyleTag({ content: `

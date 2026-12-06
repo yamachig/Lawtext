@@ -2,6 +2,7 @@ import React from "react";
 import { lawTitleFusePromise, type LawListItem } from "../lawdata/searchLawID.ts";
 import type { FuseResult } from "fuse.js";
 import { throttle } from "lawtext/dist/src/util/index.js";
+import { saveScrollTopToHistory } from "../actions/scroll.ts";
 
 export const useSearchInput = (options: {searchInputStyle?: React.CSSProperties}) => {
 
@@ -60,6 +61,7 @@ export const useSearchInput = (options: {searchInputStyle?: React.CSSProperties}
                             setSearchFocused("leaving");
                         }}
                         onClick={() => {
+                            saveScrollTopToHistory();
                             setEditingKey(r.matches?.[0].value ?? editingKey);
                             setSearchFocused("off");
                         }}

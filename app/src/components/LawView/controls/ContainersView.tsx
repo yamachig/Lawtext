@@ -9,15 +9,17 @@ import type { LawViewOptions } from "../common.tsx";
 import { EL } from "lawtext/dist/src/node/el/index.js";
 import { NotImplementedError } from "lawtext/dist/src/util/index.js";
 import { makeTextFragments } from "lawtext/dist/src/node/pointerEnv/textFragments.js";
+import PeekLinkBox, { internalPeekLinkTo } from "./PeekLink.tsx";
 
 
 export interface ContainersViewProps {
     containerIDs: string[],
+    targetPaths?: string[] | null,
     textFragments?: string[],
 }
 
 export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) => {
-    const { containerIDs, textFragments, htmlOptions } = props;
+    const { containerIDs, targetPaths, textFragments, htmlOptions } = props;
     const options = htmlOptions.options as LawViewOptions;
 
     const singleTitleText = (textFragments && containerIDs.length === 1) ? textFragments.join("") : null;
@@ -27,7 +29,13 @@ export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) 
 
     const ret: React.JSX.Element[] = [];
 
-    for (const containerID of containerIDs) {
+    for (const [i, containerID] of containerIDs.entries()) {
+        const targetPath = targetPaths?.[i];
+        const withLink = (element: React.JSX.Element) => (
+            (targetPath !== undefined)
+                ? <PeekLinkBox target={{ scope: "internal", to: internalPeekLinkTo(options.firstPart, targetPath) }}>{element}</PeekLinkBox>
+                : element
+        );
 
         const container = analysis.containers.get(containerID);
         if (!container) return null;
@@ -150,16 +158,16 @@ export const ContainersView = (props: HTMLComponentProps & ContainersViewProps) 
                     ),
                 ],
             );
-            ret.push(<HTMLAnyELs els={[containerEl as std.StdEL]} indent={0} {...{ htmlOptions }} />);
+            ret.push(withLink(<HTMLAnyELs els={[containerEl as std.StdEL]} indent={0} {...{ htmlOptions }} />));
 
         } else if (std.isEnactStatement(container.el)) {
-            ret.push(
+            ret.push(withLink(
                 <div style={{ paddingLeft: "1em", textIndent: "-1em" }}>
                     <span>{names.join("／")}</span>
                     <HTMLMarginSpan/>
                     <HTMLSentenceChildrenRun els={container.el.children} {...{ htmlOptions }} />
                 </div>,
-            );
+            ));
 
         } else {
             throw new NotImplementedError(container.el.tag);
