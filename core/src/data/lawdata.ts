@@ -1,11 +1,9 @@
-import * as std from "../law/std/index.ts";
+import type * as std from "../law/std/index.ts";
 import * as analyzer from "../analyzer/index.ts";
 import * as util from "../util/index.ts";
 import { parse } from "../parser/lawtext.ts";
-import type { EL } from "../node/el/index.ts";
 import type { ErrorMessage } from "../parser/cst/error.ts";
 import type { LawXMLStruct } from "./loaders/common.ts";
-import { ElawsLawData } from "./loaders/FetchElawsLoader.ts";
 import { xmlToEL } from "../node/el/xmlToEL.ts";
 import { getLawList } from "../law/getLawList.js";
 
@@ -13,7 +11,6 @@ import { getLawList } from "../law/getLawList.js";
 export interface LawDataCore {
     el: std.Law,
     analysis: analyzer.Analysis,
-    pictURL: Map<string, {url: string, type: string}>;
 }
 
 export interface BaseXMLLawDataProps {
@@ -33,7 +30,6 @@ export class Timing {
     public searchLawID: number | null = null;
     public fetchStoredLawInfo: number | null = null;
     public loadData: number | null = null;
-    public extractPict: number | null = null;
     public parseXMLOrLawtext: number | null = null;
     public addControlTags: number | null = null;
     public analyze: number | null = null;
@@ -45,23 +41,12 @@ Timing {
     searchLawID: ${this.searchLawID} ms,
     fetchStoredLawInfo: ${this.fetchStoredLawInfo} ms,
     loadData: ${this.loadData} ms,
-    extractPict: ${this.extractPict} ms,
     parseXMLOrLawtext: ${this.parseXMLOrLawtext} ms,
     addControlTags: ${this.addControlTags} ms,
     analyze: ${this.analyze} ms,
     updateComponents: ${this.updateComponents} ms,
 }
 `.trim();
-    }
-}
-
-function *findFig(el: EL): Iterable<std.Fig> {
-    if (std.isFig(el)) {
-        yield el;
-    }
-    for (const child of el.children) {
-        if (typeof child === "string") continue;
-        yield* findFig(child);
     }
 }
 
@@ -89,39 +74,12 @@ export const toLawData = async <TLawDataProps extends BaseLawDataProps>(
             const [analyzeTime, analysis] = await util.withTime(analyzer.analyze)({ elToBeModified: el as std.Law });
             timing.analyze = analyzeTime;
 
-            const pictURL = new Map<string, {url: string, type: string}>();
-            const lawXMLStruct = _props.lawXMLStruct;
-            if (lawXMLStruct) {
-                onMessage("画像情報を読み込んでいます...");
-                await util.wait(30);
-                const start = new Date();
-                if (lawXMLStruct instanceof ElawsLawData) {
-                    const pict = await lawXMLStruct.ensurePict();
-                    if (pict) {
-                        for (const [src] of pict.entries()) {
-                            const url = await lawXMLStruct.getPictFileOrBlobURL(src);
-                            if (url) pictURL.set(src, url);
-                        }
-                    }
-                } else {
-                    for (const fig of findFig(el)) {
-                        const src = fig.attr.src;
-                        if (!src) continue;
-                        const url = await lawXMLStruct.getPictFileOrBlobURL(src);
-                        if (url) pictURL.set(src, url);
-                    }
-                }
-                timing.extractPict = (new Date()).getTime() - start.getTime();
-            }
-
-
             return {
                 ok: true,
                 lawData: {
                     ...(_props as typeof props),
                     el: el as std.Law,
                     analysis,
-                    pictURL,
                 },
             };
         } else if ("lawtext" in _props) {
@@ -144,7 +102,6 @@ export const toLawData = async <TLawDataProps extends BaseLawDataProps>(
                     ...(_props as typeof props),
                     el: el as std.Law,
                     analysis,
-                    pictURL: new Map(),
                 },
                 lawtextErrors: errors,
             };

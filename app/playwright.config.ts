@@ -1,12 +1,16 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const chromiumLaunchOptions = {
+    args: ["--disable-gpu", "--disable-software-rasterizer"],
+};
+
 export default defineConfig({
     testMatch: "test/**/*.spec.ts",
     outputDir: "playwright-output/results",
     fullyParallel: true,
     forbidOnly: Boolean(process.env.CI),
     retries: process.env.CI ? 2 : 0,
-    workers: process.env.CI ? 1 : undefined,
+    workers: process.env.CI ? 1 : "25%",
     timeout: 60000,
     use: {
         baseURL: "http://127.0.0.1:8091",
@@ -19,7 +23,7 @@ export default defineConfig({
     projects: [
         {
             name: "chromium",
-            use: { ...devices["Desktop Chrome"] },
+            use: { ...devices["Desktop Chrome"], launchOptions: chromiumLaunchOptions },
         },
         {
             name: "firefox",
@@ -31,7 +35,7 @@ export default defineConfig({
         },
         {
             name: "Mobile Chrome",
-            use: { ...devices["Pixel 5"] },
+            use: { ...devices["Pixel 5"], launchOptions: chromiumLaunchOptions },
         },
         {
             name: "Mobile Safari",

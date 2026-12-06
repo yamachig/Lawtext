@@ -3,7 +3,7 @@ import { styled, createGlobalStyle } from "styled-components";
 import { HTMLLaw } from "lawtext/dist/src/renderer/rules/law.js";
 import type { LawtextAppPageStateStruct, OrigSetLawtextAppPageState } from "../LawtextAppPageState.ts";
 import type { LawData } from "../../lawdata/common.ts";
-import type { HTMLOptions, HTMLGetFigData } from "lawtext/dist/src/renderer/common/html.js";
+import type { HTMLOptions } from "lawtext/dist/src/renderer/common/html.js";
 import { htmlCSS } from "lawtext/dist/src/renderer/rules/htmlCSS.js";
 import type { LawViewOptions } from "./common.tsx";
 import { WrapLawComponent } from "./LawWrapper.tsx";
@@ -128,10 +128,6 @@ const LawDataComponent: React.FC<{
 
     const { addAfterMountTask } = useAfterMountTasks(origSetState);
 
-    const getFigData = useCallback((src: string) => {
-        return lawData.pictURL.get(src) ?? null;
-    }, [lawData]) as HTMLGetFigData;
-
     const options: LawViewOptions = useMemo(() => ({
         onError,
         lawData,
@@ -142,7 +138,6 @@ const LawDataComponent: React.FC<{
     const htmlOptions: HTMLOptions = {
         WrapComponent: WrapLawComponent,
         renderControlEL: true,
-        getFigData,
         options,
     };
 

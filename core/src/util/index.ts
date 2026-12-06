@@ -2,6 +2,47 @@ export const wait = (ms: number): Promise<void> => {
     return new Promise<void>(resolve => setTimeout(resolve, ms));
 };
 
+const yieldToEventLoop = (): Promise<void> => {
+    if (typeof MessageChannel === "undefined") return wait(0);
+    return new Promise<void>(resolve => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => {
+            channel.port1.close();
+            resolve();
+        };
+        channel.port2.postMessage(null);
+    });
+};
+
+export const yieldForRendering = (): Promise<void> => {
+    const canWaitFrame = (
+        typeof requestAnimationFrame !== "undefined"
+        && typeof document !== "undefined"
+        && document.visibilityState === "visible"
+    );
+    if (!canWaitFrame) return yieldToEventLoop();
+    return yieldToEventLoop().then(() => new Promise<void>(resolve => {
+        const onHidden = () => {
+            if (document.visibilityState === "hidden") finish();
+        };
+        const finish = () => {
+            document.removeEventListener("visibilitychange", onHidden);
+            resolve();
+        };
+        document.addEventListener("visibilitychange", onHidden);
+        requestAnimationFrame(() => { void yieldToEventLoop().then(finish); });
+    }));
+};
+
+export const createTimeSlicer = (sliceMs = 50) => {
+    let sliceStart = Date.now();
+    return async (): Promise<void> => {
+        if (Date.now() - sliceStart < sliceMs) return;
+        await yieldForRendering();
+        sliceStart = Date.now();
+    };
+};
+
 export const withTime = <TArgs extends unknown[], TRet>(func: (...args: TArgs) => TRet | Promise<TRet>) =>
     async (...args: TArgs): Promise<[time: number, ret: TRet]> => {
         const start = new Date();
@@ -62,6 +103,11 @@ export const pictMimeDict = {
     ".tif": "image/tiff",
     ".tiff": "image/tiff",
 } as const;
+
+export const pictMimeTypeOf = (src: string): string => {
+    const ext = /\.[^./]*$/.exec(src)?.[0].toLowerCase() ?? "";
+    return ext in pictMimeDict ? pictMimeDict[ext as keyof typeof pictMimeDict] : "application/octet-stream";
+};
 
 export const throttle = <TArgs extends unknown[]>(func: (...args: TArgs) => unknown, waitms: number, initialWaitms?: number) => {
     let timer: NodeJS.Timeout| undefined = undefined;

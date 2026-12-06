@@ -5,8 +5,8 @@ import type { BaseLawInfo } from "../lawinfo.ts";
 import * as data_paths from "../paths.ts";
 import { promisify } from "node:util";
 import fs from "node:fs";
-import { join, extname } from "pathe";
-import { pictMimeDict } from "../../util/index.ts";
+import { join } from "pathe";
+import { pictMimeTypeOf } from "../../util/index.ts";
 
 const readText = async (textPath: string) => {
     try {
@@ -44,8 +44,7 @@ export class FSStoredLawXML extends LawXMLStruct {
         const url = join(this.lawdataPath, this.lawInfo.Path, src);
         // const res = await fetch(url, { method: "HEAD" });
         // if (!res.ok) return null;
-        const ext = extname(src) as keyof typeof pictMimeDict;
-        const type = ext in pictMimeDict ? pictMimeDict[ext] : "application/octet-stream";
+        const type = pictMimeTypeOf(src);
         return { url, type };
     }
     public async getPictBlob(src: string): Promise<{buf: ArrayBuffer, type: string} | null> {

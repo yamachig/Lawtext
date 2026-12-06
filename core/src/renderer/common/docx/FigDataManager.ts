@@ -1,9 +1,9 @@
-import type { LawXMLStruct } from "../../../data/loaders/common.ts";
+import type { LawXMLStruct, PictDownloadProgress } from "../../../data/loaders/common.ts";
 import { imageSize } from "image-size";
 import type { DOCXFigData, DOCXFigDataManager, DOCXFigEmbedFile, DOCXFigImageFile } from "./component.tsx";
 import * as std from "../../../law/std/index.ts";
 import type { EL } from "../../../node/el/index.ts";
-import { decodeBase64 } from "../../../util/index.ts";
+import { createTimeSlicer, decodeBase64 } from "../../../util/index.ts";
 import { getPdfjs } from "./getPdfjs.js";
 
 function *iterateFig(el: EL): IterableIterator<std.Fig> {
@@ -66,6 +66,7 @@ export interface FigDataManagerOptions {
     lawXMLStruct: LawXMLStruct,
     subsetLaw: EL,
     figPDFType?: (typeof figPDFTypes)[number],
+    onDownloadProgress?: (progress: PictDownloadProgress) => unknown,
     onProgress?: (info: {current: number, length: number, item: string}) => unknown,
 }
 
@@ -83,6 +84,7 @@ export class FigDataManager implements DOCXFigDataManager {
             lawXMLStruct,
             subsetLaw,
             figPDFType,
+            onDownloadProgress,
             onProgress,
         } = {
             figPDFType: "embed" as const,
@@ -95,10 +97,13 @@ export class FigDataManager implements DOCXFigDataManager {
             //
         } else {
             const figs = [...iterateFig(subsetLaw)];
+            const blobs = await lawXMLStruct.getPictBlobs(figs.map(el => el.attr.src), onDownloadProgress);
+            const yieldPeriodically = createTimeSlicer();
             for (const [current, el] of figs.entries()) {
                 if (onProgress) onProgress({ current, length: figs.length, item: el.attr.src });
+                await yieldPeriodically();
                 const src = el.attr.src;
-                const blob = await lawXMLStruct.getPictBlob(src);
+                const blob = blobs.get(src);
                 if (!blob) continue;
 
                 if (blob.type === "application/pdf") {

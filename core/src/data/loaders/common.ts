@@ -7,10 +7,34 @@ export interface LawInfosStruct {
     lawInfosByLawID: { [index: string]: LawInfo[] },
 }
 
+export interface PictBlob {
+    buf: ArrayBuffer,
+    type: string,
+}
+
+export type PictDownloadProgress =
+    | { method: "each", current: number, length: number, item: string }
+    | { method: "bulk", stage: "waitingResponse" }
+    | { method: "bulk", stage: "receiving", receivedBytes: number, totalBytes: number | null }
+    | { method: "bulk", stage: "extracting" };
+
 export abstract class LawXMLStruct {
     public abstract get xml(): string;
     public abstract getPictFileOrBlobURL(src: string): Promise<{url: string, type: string} | null>;
-    public abstract getPictBlob(src: string): Promise<{buf: ArrayBuffer, type: string} | null>;
+    public abstract getPictBlob(src: string): Promise<PictBlob | null>;
+
+    public async getPictBlobs(
+        srcs: string[],
+        onProgress?: (progress: PictDownloadProgress) => unknown,
+    ): Promise<Map<string, PictBlob | null>> {
+        const uniqueSrcs = [...new Set(srcs)];
+        const ret = new Map<string, PictBlob | null>();
+        for (const [current, src] of uniqueSrcs.entries()) {
+            onProgress?.({ method: "each", current, length: uniqueSrcs.length, item: src });
+            ret.set(src, await this.getPictBlob(src));
+        }
+        return ret;
+    }
     // public clean(): void {
     /* */
     // }

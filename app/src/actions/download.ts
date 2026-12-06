@@ -10,6 +10,7 @@ import { newStdEL } from "lawtext/dist/src/law/std/index.js";
 import { analysisControlElFilter } from "lawtext/dist/src/node/el/controls/index.js";
 import type { LawData } from "../lawdata/common.ts";
 import { withoutAmendSupplProvisions } from "lawtext/dist/src/renderer/rules/law.js";
+import { yieldForRendering } from "lawtext/dist/src/util/index.js";
 
 
 interface SelectionRange {
@@ -209,6 +210,8 @@ const getLawRange = (origLaw: EL, range: SelectionRange) => {
     return law;
 };
 
+const toMB = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+
 export const downloadDocx = async (options: {
     lawData: LawData,
     downloadSelection: boolean,
@@ -229,43 +232,54 @@ export const downloadDocx = async (options: {
             : withoutAmendSupplProvisions(lawData.el);
 
     let longTimeMessage = "";
-    let lastInfo = {
-        current: 0,
-        length: 1,
-        item: "",
-    };
+    let progressMessage = "";
+    let lastMessage: string | null = null;
 
     const longTimeTimer = setTimeout(() => {
         longTimeMessage = "（処理に時間が掛かっています。保存メニューの\n歯車アイコン（保存設定）から添付PDFの処理方法を変更できます）";
+        updateMessage();
     }, longTimeSeconds * 1000);
 
-    const updateMessage = (info?: {
-        current: number;
-        length: number;
-        item: string;
-    }) => {
-        if (info) lastInfo = info;
-        if (onMessage) {
-            const message = `Wordファイル準備中: 添付PDFを処理しています (${lastInfo.current + 1} / ${lastInfo.length})`;
-            onMessage(`${message}${longTimeMessage ? "\n" + longTimeMessage : ""}`);
-        }
+    const updateMessage = (newProgressMessage?: string) => {
+        if (newProgressMessage !== undefined) progressMessage = newProgressMessage;
+        if (!onMessage || !progressMessage) return;
+        const message = `Wordファイル準備中: ${progressMessage}${longTimeMessage ? "\n" + longTimeMessage : ""}`;
+        if (message === lastMessage) return;
+        lastMessage = message;
+        onMessage(message);
     };
 
-    const figDataManager = ("lawXMLStruct" in lawData && lawData.lawXMLStruct)
-        ? await FigDataManager.create({
-            lawXMLStruct: lawData.lawXMLStruct,
-            subsetLaw: law,
-            figPDFType,
-            ...(onMessage ? {
-                onProgress: updateMessage,
-            } : {}),
-        })
-        : undefined;
+    let buffer: Uint8Array;
+    try {
+        let figDataManager: FigDataManager | undefined = undefined;
+        if ("lawXMLStruct" in lawData && lawData.lawXMLStruct) {
+            figDataManager = await FigDataManager.create({
+                lawXMLStruct: lawData.lawXMLStruct,
+                subsetLaw: law,
+                figPDFType,
+                onDownloadProgress: progress => updateMessage(
+                    progress.method === "each"
+                        ? `添付ファイルをダウンロードしています (${progress.current} / ${progress.length})`
+                        : progress.stage === "waitingResponse"
+                            ? "添付ファイルをまとめてダウンロードしています（サーバの応答を待っています）..."
+                            : progress.stage === "receiving"
+                                ? `添付ファイルをまとめてダウンロードしています (${progress.totalBytes ? `${toMB(progress.receivedBytes)} / ${toMB(progress.totalBytes)}` : toMB(progress.receivedBytes)} MB)`
+                                : "添付ファイルを展開しています...",
+                ),
+                onProgress: ({ current, length }) => updateMessage(`添付ファイルを処理しています (${current + 1} / ${length})`),
+            });
+        }
 
-    clearTimeout(longTimeTimer);
-    if (onMessage) onMessage(null);
+        clearTimeout(longTimeTimer);
+        longTimeMessage = "";
+        updateMessage("文書を生成しています...");
+        await yieldForRendering();
+        buffer = await renderer.renderDocxAsync(law, { figDataManager });
+    } finally {
+        clearTimeout(longTimeTimer);
+        if (onMessage) onMessage(null);
+    }
 
-    const buffer = await renderer.renderDocxAsync(law, { figDataManager });
     const blob = new Blob(
         [buffer as BlobPart],
         { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },

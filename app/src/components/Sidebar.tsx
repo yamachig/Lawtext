@@ -129,6 +129,9 @@ const DownloadOptionsDropdown: React.FC<{
                 <h6 className="dropdown-header">
                     添付PDF（様式など）がある場合のWord出力方式：
                 </h6>
+                <div className="dropdown-item-text text-muted lh-1 small" style={{ whiteSpace: "normal" }}>
+                    Word出力時に必要に応じて添付ファイルをダウンロードします。
+                </div>
                 {figPDFTypeChoices.map(choice => (
                     <label key={choice.value} className="dropdown-item" style={{ whiteSpace: "normal", cursor: "pointer" }}>
                         <div className="form-check mb-0">

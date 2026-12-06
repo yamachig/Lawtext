@@ -190,3 +190,42 @@ html,body {
         await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
     }
 });
+
+test("test lazy loading of attached files", async ({ page }, testInfo) => {
+    const apiRequests: URL[] = [];
+    page.on("request", request => {
+        const url = new URL(request.url());
+        if (url.host === "laws.e-gov.go.jp") apiRequests.push(url);
+    });
+    const attachmentRequests = () => apiRequests.filter(url => url.pathname.startsWith("/api/2/attachment/"));
+
+    let releaseAttachments = () => { /* */ };
+    const attachmentsReleased = new Promise<void>(resolve => { releaseAttachments = resolve; });
+    await page.route("https://laws.e-gov.go.jp/api/2/attachment/**", async route => {
+        await attachmentsReleased;
+        await route.continue();
+    });
+
+    await page.goto("/#/v1:411AC0000000127");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+
+    const lawDataRequests = apiRequests.filter(url => url.pathname.startsWith("/api/2/law_data/"));
+    expect(lawDataRequests.length).toBeGreaterThan(0);
+    for (const url of lawDataRequests) {
+        expect(url.searchParams.get("include_attached_file_content")).not.toBe("true");
+    }
+
+    const placeholder1 = page.getByText("[./pict/H11HO127-001.jpg]");
+    await placeholder1.scrollIntoViewIfNeeded();
+    await expect(placeholder1.locator(".fig-loading")).toHaveText("読み込み中...");
+    await testInfo.attach("loading-placeholder", { body: await page.screenshot(), contentType: "image/png" });
+
+    releaseAttachments();
+    const img1 = page.locator("img.fig-img[src^='data:image/jpeg']").first();
+    await img1.waitFor({ state: "visible" });
+    expect(attachmentRequests().map(url => url.searchParams.get("src"))).toContain("./pict/H11HO127-001.jpg");
+    await testInfo.attach("attached-image", { body: await page.screenshot(), contentType: "image/png" });
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
