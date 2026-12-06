@@ -5,7 +5,7 @@ import type { __Parentheses } from "../../../node/el/controls/index.ts";
 import { RelPos, __Text, ____LawNum, ____PF, ____Pointer, ____PointerRange, ____PointerRanges } from "../../../node/el/controls/index.ts";
 import type { ErrorMessage } from "../../../parser/cst/error.ts";
 import { factory } from "../../../parser/cst/factory.ts";
-import { $kanjiDigits, arabicDigits, kanjiDigits, romanDigits } from "../../../parser/cst/rules/lexical.ts";
+import { $kanjiDigits, arabicDigits, kanjiDigits, latinLetters, romanDigits } from "../../../parser/cst/rules/lexical.ts";
 import type { RangeMaker, RangesMaker } from "../../../parser/cst/rules/makeRangesRule.ts";
 import makeRangesRule from "../../../parser/cst/rules/makeRangesRule.ts";
 import { $ROUND_PARENTHESES_INLINE } from "../../../parser/cst/rules/$sentenceChildren.ts";
@@ -66,7 +66,7 @@ const makeRanges: RangesMaker<
 };
 
 
-export const reSuppressPointerRanges = /^[ァ-ヿ]{2,}/;
+export const reSuppressPointerRanges = new RegExp(`^(?:[ァ-ヿ]{2,}|(?=[${latinLetters}]*(?![${romanDigits}])[${latinLetters}])[${latinLetters}]+)`);
 export const pointerRangesCandidateChars = `${irohaChars}明大昭平令第前次こ本同付附iIｉＩvVｖＶxXｘＸ日`;
 
 
@@ -498,7 +498,7 @@ export const $anyWherePointerFragment = factory
             })
         )
         .orSequence(s => s
-            .and(r => r.regExp(new RegExp(`^(?:[${irohaChars}](?![${irohaChars}])|[${romanDigits}]+)`))) // e.g. "イ", "Ｖ", "IV"
+            .and(r => r.regExp(new RegExp(`^(?:[${irohaChars}](?![${irohaChars}])|[${romanDigits}]+(?![${latinLetters}]))`))) // e.g. "イ", "Ｖ", "IV"; not "Ｉ" in "ＩＣ"
             .action(({ text, range }) => {
                 return new ____PF({
                     relPos: RelPos.NAMED,

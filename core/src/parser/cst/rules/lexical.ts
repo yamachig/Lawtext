@@ -37,6 +37,8 @@ export const $romanDigits = factory
     .regExp(new RegExp(`^[${romanDigits}]+`))
     ;
 
+export const latinLetters = "A-Za-zＡ-Ｚａ-ｚ";
+
 export const $irohaChar = factory
     .withName("irohaChar")
     .regExp(new RegExp(`^[${irohaChars}]`))

@@ -109,3 +109,48 @@ describe("Test detectPointers with the names of appended items", () => {
         assert.include(names, "別記");
     });
 });
+
+describe("Test detectPointers with Latin-letter words containing roman digits", () => {
+    const sentences = [
+        "ＳＩＭカード（電磁的記録媒体をいう。以下同じ。）の提供に係るもの（事業者が現にＳＩＭカードの提供を行っている場合に限る。）",
+        "ＩＣカード、クレジットカード、二次元コードその他の方法を用いて運賃又は料金を円滑に支払うことができるものであること。",
+        "乗組員及び乗船している者が避難するための堅固な構造を有する区画であって、ＶＨＦ無線電話、インマルサット無線電話等の外部との通信手段が確保されているものを設けていること。",
+        "食品循環資源の量の合計量をいう。第四号Ｉにおいて同じ。",
+    ];
+
+    const analyzeSentences = async () => {
+        const law = xmlToEL(makeLawXML(sentences)) as std.Law;
+        const result = await analyze({ elToBeModified: law });
+        const sentenceELs = findAll(law, el => el.tag === "Sentence");
+        return { result, sentenceELs };
+    };
+
+    it("does not detect a roman digit inside a Latin-letter word as a pointer", async () => {
+        const { result, sentenceELs } = await analyzeSentences();
+        assert.deepStrictEqual(result.errors.filter(e => e.message.startsWith("detectPointersInner")), []);
+        assert.deepStrictEqual(
+            sentenceELs.slice(0, 3).map(s => findAll(s, el => el.tag === "____PF").map(el => el.text())),
+            [[], [], []],
+        );
+    });
+
+    it("declares the whole word \"ＳＩＭカード\" and refers to it later", async () => {
+        const { sentenceELs } = await analyzeSentences();
+        assert.deepStrictEqual(
+            findAll(sentenceELs[0], el => el.tag === "____Declaration").map(el => el.attr.name),
+            ["ＳＩＭカード"],
+        );
+        assert.deepStrictEqual(
+            findAll(sentenceELs[0], el => el.tag === "____VarRef").map(el => el.text()),
+            ["ＳＩＭカード"],
+        );
+    });
+
+    it("still detects a run of roman digits only as a subitem", async () => {
+        const { sentenceELs } = await analyzeSentences();
+        assert.deepStrictEqual(
+            findAll(sentenceELs[3], el => el.tag === "____PF").map(el => [el.attr.targetType, el.text()]),
+            [["Item", "第四号"], ["SUBITEM", "Ｉ"]],
+        );
+    });
+});

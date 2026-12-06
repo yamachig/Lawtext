@@ -7,7 +7,7 @@ import { EL } from "../../../node/el/index.ts";
 import { assertNever } from "../../../util/index.ts";
 import { factory } from "../factory.ts";
 import type { ValueRule, WithErrorRule, WithErrorValue } from "../util.ts";
-import { $_EOL, $__ } from "./lexical.ts";
+import { $_EOL, $__, latinLetters } from "./lexical.ts";
 import type { SentenceChildEL } from "../../../node/cst/inline.ts";
 import * as std from "../../../law/std/index.ts";
 import $xml from "./$xml.ts";
@@ -142,7 +142,7 @@ export const $charRef = factory
     )
     ;
 
-export const makeRePeriodSentenceTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${stopChars}])[^\r\n&<>()（）[\\]［］{}｛｝「」 　\t。])+`);
+export const makeRePeriodSentenceTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${latinLetters}${stopChars}])[^\r\n&<>()（）[\\]［］{}｛｝「」 　\t。])+`);
 
 class PeriodSentenceTextCharsRule<
     TPrevEnv extends Env
@@ -285,7 +285,7 @@ export const $OUTSIDE_PARENTHESES_INLINE_EXCLUDE_TRAILING_SPACES_WITHOUT_TOPLEVE
     )
 ;
 
-export const makeReOutsideParenthesesTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${stopChars}]|[ 　\t]*\r?\n)[^\r\n&<>()（）[\\]［］{}｛｝「」])+`);
+export const makeReOutsideParenthesesTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${latinLetters}${stopChars}]|[ 　\t]*\r?\n)[^\r\n&<>()（）[\\]［］{}｛｝「」])+`);
 
 class OutsideParenthesesTextCharsRule<
     TPrevEnv extends Env
@@ -454,7 +454,7 @@ export const ANY_PARENTHESES_INLINE: WithErrorRule<SentenceChildEL> = factory
     )
 ;
 
-export const makeReParenthesesInlineTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${stopChars}])[^\r\n&<>()（）[\\]［］{}｛｝「」])+`);
+export const makeReParenthesesInlineTextChars = (stopChars: string) => new RegExp(`^(?:(?![ァ-ヿ${latinLetters}${stopChars}])[^\r\n&<>()（）[\\]［］{}｛｝「」])+`);
 
 class ParenthesesInlineTextCharsRule<
     TPrevEnv extends Env
