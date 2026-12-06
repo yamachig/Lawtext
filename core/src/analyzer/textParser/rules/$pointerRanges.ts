@@ -246,9 +246,23 @@ class AppdxPointerRule<
     public toString(): string { return this.name ?? "[AppdxPointerRule]"; }
 }
 
+const reOpeningParenthesis = /^[（(]$/;
+
 export const $firstOnlyPointerFragment = factory
     .withName("firstOnlyPointerFragment")
     .choice(c => c
+        .orSequence(s => s
+            .andOmit(r => r.assert(({ target, offset, baseOffset }) => reOpeningParenthesis.test(target()[offset() - baseOffset - 1] ?? "")))
+            .and(r => r.regExp(new RegExp(`^[${romanDigits}]+(?=[）)])`))) // e.g. "ｉ" in "次の（ｉ）及び（ｉｉ）"
+            .action(({ text, range }) => {
+                return new ____PF({
+                    relPos: RelPos.NAMED,
+                    targetType: "SUBITEM",
+                    name: text(),
+                    range: range(),
+                });
+            })
+        )
         .orSequence(s => s
             .and(new AppdxPointerRule())
             .action(({ text, range }) => {
@@ -385,6 +399,17 @@ export const $firstOnlyPointerFragment = factory
 export const $secondaryOnlyPointerFragment = factory
     .withName("secondaryOnlyPointerFragment")
     .choice(c => c
+        .orSequence(s => s
+            .and(r => r.regExp(new RegExp(`^[${romanDigits}]+(?![${latinLetters}])`))) // e.g. "Ｉ" in "第四号Ｉ"; not "Ｉ" in "第四号ＩＣ"
+            .action(({ text, range }) => {
+                return new ____PF({
+                    relPos: RelPos.NAMED,
+                    targetType: "SUBITEM",
+                    name: text(),
+                    range: range(),
+                });
+            })
+        )
         .or(r => r
             .action(r => r
                 .seqEqual("前段")
@@ -498,7 +523,7 @@ export const $anyWherePointerFragment = factory
             })
         )
         .orSequence(s => s
-            .and(r => r.regExp(new RegExp(`^(?:[${irohaChars}](?![${irohaChars}])|[${romanDigits}]+(?![${latinLetters}]))`))) // e.g. "イ", "Ｖ", "IV"; not "Ｉ" in "ＩＣ"
+            .and(r => r.regExp(new RegExp(`^[${irohaChars}](?![${irohaChars}])`))) // e.g. "イ"
             .action(({ text, range }) => {
                 return new ____PF({
                     relPos: RelPos.NAMED,

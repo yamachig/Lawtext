@@ -154,3 +154,24 @@ describe("Test detectPointers with Latin-letter words containing roman digits", 
         );
     });
 });
+
+describe("Test detectPointers with roman digits standing alone", () => {
+
+    const sentences = [
+        "（１）　１５０Ｖ以下のもの",
+        "エンドレス状の伝動用のベルト（横断面が台形のもの（Ｖベルト）のうちＶ―リブ型で、円の外周が六〇センチメートルを超え一八〇センチメートル以下のものに限る。）",
+        "この式において、Ｃ、Ｉ及びＦの意義は、次のとおりとする。",
+        "次の（ｉ）及び（ｉｉ）に掲げる額を合算した額（その額がイに定める額を超えるときは、イに定める額とする。）",
+    ];
+
+    it("detects roman digits only in parentheses", async () => {
+        const law = xmlToEL(makeLawXML(sentences)) as std.Law;
+        const result = await analyze({ elToBeModified: law });
+        assert.deepStrictEqual(result.errors.filter(e => e.message.startsWith("detectPointersInner")), []);
+        const sentenceELs = findAll(law, el => el.tag === "Sentence");
+        assert.deepStrictEqual(
+            sentenceELs.map(s => findAll(s, el => el.tag === "____PF").map(el => el.text())),
+            [[], [], [], ["ｉ", "ｉｉ", "イ", "イ"]],
+        );
+    });
+});

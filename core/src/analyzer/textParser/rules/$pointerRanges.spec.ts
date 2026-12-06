@@ -1,8 +1,9 @@
 import { assert } from "chai";
 import { initialEnv } from "../../../parser/cst/env.ts";
 import $pointerRanges, { $inlineWithPointerRanges, pointerRangesCandidateChars } from "./$pointerRanges.ts";
-import { makeReOutsideParenthesesTextChars, makeReParenthesesInlineTextChars, makeRePeriodSentenceTextChars } from "../../../parser/cst/rules/$sentenceChildren.ts";
+import $sentenceChildren, { makeReOutsideParenthesesTextChars, makeReParenthesesInlineTextChars, makeRePeriodSentenceTextChars } from "../../../parser/cst/rules/$sentenceChildren.ts";
 import { newStdEL } from "../../../law/std/index.ts";
+import type { EL } from "../../../node/el/index.ts";
 
 const env = initialEnv({
     options: {
@@ -1629,6 +1630,25 @@ describe("Test $pointerRanges", () => {
             // console.log(JSON.stringify(result.value.value.json(true), null, 2));
             assert.deepStrictEqual(result.value.value.json(true), expectedPointerRanges);
             assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
+        }
+    });
+
+    it("Success case: roman digits in parentheses, with a base offset", () => {
+        const target = "次の（ｉ）及び（ｉｉ）に掲げる額";
+        const result = $sentenceChildren.match(0, target, initialEnv({
+            options: env.options,
+            baseOffset: 100,
+        }));
+        assert.isTrue(result.ok);
+        if (result.ok) {
+            const collectPFs = (el: EL | string): EL[] => typeof el === "string"
+                ? []
+                : [...(el.tag === "____PF" ? [el] : []), ...el.children.flatMap(collectPFs)];
+            const pfs = result.value.value.flatMap(collectPFs).map(el => ({ text: el.text(), range: el.range }));
+            assert.deepStrictEqual(pfs, [
+                { text: "ｉ", range: [103, 104] },
+                { text: "ｉｉ", range: [108, 110] },
+            ]);
         }
     });
 });
