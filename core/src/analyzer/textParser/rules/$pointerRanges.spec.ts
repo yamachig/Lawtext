@@ -1464,6 +1464,7 @@ describe("Test $pointerRanges", () => {
                                         relPos: "SAME",
                                         targetType: "Law",
                                         name: "同法",
+                                        targetLawKind: "法",
                                     },
                                     children: ["同法"],
                                 },

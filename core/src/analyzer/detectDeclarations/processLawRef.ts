@@ -3,6 +3,7 @@ import { ErrorMessage } from "../../parser/cst/error.ts";
 import { __Text, ____Declaration, ____LawNum, ____LawRef } from "../../node/el/controls/index.ts";
 import $lawRef from "../sentenceChildrenParser/rules/$lawRef.ts";
 import { initialEnv } from "../sentenceChildrenParser/env.ts";
+import { aliasNameChildren, aliasNameEL, aliasNameOuterEL, replaceAliasNameWith } from "../sentenceChildrenParser/rules/$aliasName.ts";
 import type { SentenceChildEL } from "../../node/cst/inline.ts";
 import type { SentenceEnv, SentenceTextRange } from "../../node/container/sentenceEnv.ts";
 import { toSentenceTextRanges } from "../../node/container/sentenceEnv.ts";
@@ -238,13 +239,14 @@ export const processLawRef = (
             // e.g. "...電気通信事業法（昭和五十九年法律第八十六号。以下「法」という。）..."
             //      -> declaration is for "法"
 
-            const { nameSquareParentheses, following, pointerRanges } = aliasInfo;
+            const { name, following, pointerRanges } = aliasInfo;
+            const nameEL = aliasNameEL(name);
 
             if (pointerRanges) getScope({ pointerRangesToBeModified: pointerRanges, pointerEnvsStruct });
 
             const followingStartPos = following ? {
                 sentenceIndex: sentenceEnv.index,
-                textOffset: sentenceEnv.textRageOfEL(nameSquareParentheses)?.[1] ?? 0,
+                textOffset: sentenceEnv.textRageOfEL(aliasNameOuterEL(name))?.[1] ?? 0,
             } : null;
 
             const scope = toSentenceTextRanges(
@@ -263,7 +265,7 @@ export const processLawRef = (
                 ));
             }
 
-            const aliasNameTextRange = sentenceEnv.textRageOfEL(nameSquareParentheses.content);
+            const aliasNameTextRange = sentenceEnv.textRageOfEL(nameEL);
             if (!aliasNameTextRange) {
                 errors.push(new ErrorMessage(
                     "aliasNameTextRange is null",
@@ -304,18 +306,14 @@ export const processLawRef = (
                 },
                 scope: scope,
                 nameSentenceTextRange,
-                range: nameSquareParentheses.content.range,
-                children: [...nameSquareParentheses.content.children] as (string | std.Ruby | std.Sup | std.Sub | std.__EL)[],
+                range: nameEL.range,
+                children: aliasNameChildren(name) as (string | std.Ruby | std.Sup | std.Sub | std.__EL)[],
             });
             declarations.push(declaration);
 
             lawRef.attr.includingDeclarationID = declarationID;
 
-            nameSquareParentheses.content.children.splice(
-                0,
-                nameSquareParentheses.content.children.length,
-                declaration,
-            );
+            replaceAliasNameWith(name, lawRefResult.lawRefInfo.lawRefParentheses.content, declaration);
 
             lawRef.children.push(...[
                 ...(SuggestedLawTitleInfo.value?.replacer.children ?? []),

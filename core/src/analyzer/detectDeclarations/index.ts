@@ -15,6 +15,7 @@ import { processAmbiguousNameInline } from "./processAmbiguousNameInline.ts";
 import type { PointerEnvsStruct } from "../pointerEnvs/getPointerEnvs.ts";
 import type { LawNumsByLawTitle } from "./processLawTitleAlias.ts";
 import { processLawTitleAlias } from "./processLawTitleAlias.ts";
+import { splitQuotelessNames } from "./splitQuotelessName.ts";
 
 
 export const detectDeclarationsByEL = (
@@ -111,6 +112,8 @@ export const detectDeclarationsBySentence = (
     const lawRefs: ____LawRef[] = [];
     const errors: ErrorMessage[] = [];
 
+    splitQuotelessNames(sentenceEnv.el);
+
     {
         const result = processNameList(
             sentenceEnv,
@@ -183,8 +186,11 @@ export const detectDeclarations = (
     {
         const result = processLawTitleAlias(sentenceEnvsStruct, declarations, lawRefs, lawNumsByLawTitle, lawTitleByLawNum);
         errors.push(...result.errors);
+        const addedLawRefs = new Set(lawRefs);
         for (const { lawRef, declarationID, sentenceEnv } of result.value) {
             lawRefByDeclarationID.set(declarationID, lawRef);
+            if (addedLawRefs.has(lawRef)) continue;
+            addedLawRefs.add(lawRef);
             sentenceEnv.addPointerLike({
                 textRange: sentenceEnv.textRageOfEL(lawRef),
                 pointerLike: lawRef,

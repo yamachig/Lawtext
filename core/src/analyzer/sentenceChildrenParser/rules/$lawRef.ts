@@ -1,18 +1,72 @@
 import * as std from "../../../law/std/index.ts";
 import { __Parentheses, __Text, ____LawNum, ____PointerRanges } from "../../../node/el/controls/index.ts";
-import { isInlineTextEL } from "../../common/inlineTextRun.ts";
+import type { AliasName } from "./$aliasName.ts";
+import $aliasName from "./$aliasName.ts";
+import { reTeiuAtEnd } from "../../detectDeclarations/splitQuotelessName.ts";
 import { initialEnv } from "../env.ts";
 import factory from "../factory.ts";
-import type { WithErrorRule } from "../util.ts";
+import type { ValueRule, WithErrorRule } from "../util.ts";
 
 interface LawRefInfo {
     lawNum: ____LawNum,
     aliasInfo: {
-        nameSquareParentheses: __Parentheses,
+        name: AliasName,
         following: boolean,
         pointerRanges: ____PointerRanges | null,
     } | null,
 }
+
+const $aliasAtEnd: ValueRule<NonNullable<LawRefInfo["aliasInfo"]>> = factory
+    .withName("aliasAtEnd")
+    .sequence(s => s
+        .and(r => r
+            .zeroOrOne(r => r
+                .oneMatch(({ item }) => {
+                    if (
+                        (item instanceof __Text)
+                        && /以下(?:単に)?$/.test(item.text())
+                    ) { return item; } else { return null; }
+                })
+            )
+        , "following")
+        .and(r => r
+            .zeroOrOne(r => r
+                .sequence(s => s
+                    .and(r => r
+                        .oneMatch(({ item }) => {
+                            if (
+                                (item instanceof ____PointerRanges)
+                            ) { return item; } else { return null; }
+                        })
+                    )
+                    .andOmit(r => r
+                        .oneMatch(({ item }) => {
+                            if (
+                                (item instanceof __Text)
+                                && /^において(?:単に)?$/.test(item.text())
+                            ) { return item; } else { return null; }
+                        })
+                    )
+                )
+            )
+        , "pointerRanges")
+        .andOmit(r => r
+            .assert(({ following, pointerRanges }) => following || pointerRanges)
+        )
+        .and(r => r
+            .ref(() => $aliasName)
+        , "name")
+        .and(r => r.zeroOrMore(r => r.anyOne()), "rest")
+        .andOmit(r => r
+            .assert(({ rest }) => reTeiuAtEnd.test(rest.map(item => item.text()).join("")))
+        )
+        .action(({ following, pointerRanges, name }) => ({
+            following: Boolean(following),
+            pointerRanges,
+            name,
+        }))
+    )
+    ;
 
 export const $lawNum: WithErrorRule<LawRefInfo> = factory
     .withName("nameInline")
@@ -27,78 +81,25 @@ export const $lawNum: WithErrorRule<LawRefInfo> = factory
         .and(r => r
             .zeroOrOne(r => r
                 .sequence(s => s
-                    .and(r => r
-                        .zeroOrOne(r => r
-                            .oneMatch(({ item }) => {
-                                if (
-                                    (item instanceof __Text)
-                                    && /以下(?:単に)?$/.test(item.text())
-                                ) { return item; } else { return null; }
-                            })
-                        )
-                    , "following")
-                    .and(r => r
-                        .zeroOrOne(r => r
+                    .andOmit(r => r
+                        .zeroOrMore(r => r
                             .sequence(s => s
-                                .and(r => r
-                                    .oneMatch(({ item }) => {
-                                        if (
-                                            (item instanceof ____PointerRanges)
-                                        ) { return item; } else { return null; }
-                                    })
-                                )
-                                .andOmit(r => r
-                                    .oneMatch(({ item }) => {
-                                        if (
-                                            (item instanceof __Text)
-                                            && /^において(?:単に)?$/.test(item.text())
-                                        ) { return item; } else { return null; }
-                                    })
-                                )
+                                .andOmit(r => r.nextIsNot(() => $aliasAtEnd))
+                                .and(r => r.anyOne())
                             )
                         )
-                    , "pointerRanges")
-                    .andOmit(r => r
-                        .assert(({ following, pointerRanges }) => following || pointerRanges)
                     )
-                    .and(r => r
-                        .oneMatch(({ item }) => {
-                            if (
-                                (item instanceof __Parentheses)
-                                && item.attr.type === "square"
-                                // The name may include a Ruby etc. (e.g. "以下「<Ruby>牽<Rt>けん</Rt></Ruby>引自動車」という。").
-                                // The name text excludes Rt.
-                                && item.content.children.every(isInlineTextEL)
-                            ) { return item; } else { return null; }
-                        })
-                    , "nameSquareParentheses")
-                    .andOmit(r => r
-                        .zeroOrOne(r => r
-                            .oneMatch(({ item }) => {
-                                if (
-                                    (item instanceof __Text)
-                                    && /^という。/.test(item.text())
-                                ) { return item; } else { return null; }
-                            })
-                        )
-                    )
-                    .action(({ following, pointerRanges, nameSquareParentheses }) => {
-                        const value = {
-                            following: Boolean(following),
-                            pointerRanges,
-                            nameSquareParentheses,
-                        };
-                        return { value, errors: [] };
-                    })
+                    .and(() => $aliasAtEnd, "alias")
+                    .action(({ alias }) => alias)
                 )
             )
         , "aliasInfo")
         .action(({ lawNum, aliasInfo }) => {
             const value = {
                 lawNum,
-                aliasInfo: aliasInfo?.value ?? null,
+                aliasInfo: aliasInfo ?? null,
             };
-            return { value, errors: [...(aliasInfo?.errors ?? [])] };
+            return { value, errors: [] };
         })
     )
     ;

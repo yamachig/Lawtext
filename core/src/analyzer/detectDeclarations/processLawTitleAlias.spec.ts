@@ -674,3 +674,325 @@ describe("Test processLawTitleBeforePointerRanges", () => {
         assert.deepStrictEqual(lawTitleMessagesOf(analysis), []);
     });
 });
+
+describe("Test the forms of the declarations of law title aliases (Lawtext-dev-note#112)", () => {
+
+    it("Success case: law without a title, listed as \"LawNum（件名）\", is cited by the 件名", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+私的独占の禁止及び公正取引の確保に関する法律施行令
+（昭和五十二年政令第三百十七号）
+
+第一条　私的独占の禁止及び公正取引の確保に関する法律（以下「法」という。）第二条第七項の政令で定める最近の一年間は、…とする。
+
+第二条　私的独占の禁止及び公正取引の確保に関する法律（昭和二十二年法律第五十四号）第三条の規定は、…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        assert.deepStrictEqual(
+            declarationsOf(analysis, "法").map(d => [d.type, (d.value && !d.value.isCandidate) ? d.value.text : null]),
+            [["LawTitle", "昭和二十二年法律第五十四号"]],
+        );
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).map(r => [r.text, r.suggestedLawTitle, r.lawNum]),
+            [
+                ["私的独占の禁止及び公正取引の確保に関する法律（以下「法」という。）", "私的独占の禁止及び公正取引の確保に関する法律", "昭和二十二年法律第五十四号"],
+                ["私的独占の禁止及び公正取引の確保に関する法律（昭和二十二年法律第五十四号）", "私的独占の禁止及び公正取引の確保に関する法律", "昭和二十二年法律第五十四号"],
+            ],
+        );
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第二条" || pf.name === "第三条"),
+            [
+                { name: "第二条", targetScope: "external", targetLawNum: "昭和二十二年法律第五十四号" },
+                { name: "第三条", targetScope: "external", targetLawNum: "昭和二十二年法律第五十四号" },
+            ],
+        );
+        assert.deepStrictEqual(analysis.errors.map(e => e.message).filter(m => m.startsWith("processLawRef:")), []);
+    });
+
+    const resolutionOf = (analysis: Analysis, name: string, pfName: string) => ({
+        declarations: declarationsOf(analysis, name).map(d => [d.type, (d.value && !d.value.isCandidate) ? d.value.text : null]),
+        pfs: pfsOf(analysis).filter(pf => pf.name === pfName),
+    });
+
+    it("Success case: name declared without square brackets (以下法といふ)", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　金融機関再建整備法（以下法といふ。）第四条第一項の規定により債権を申し出なければならない者は、…とする。
+
+第二条　法第五条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第五条"), {
+            declarations: [["LawTitle", "昭和二十一年法律第三十九号"]],
+            pfs: [{ name: "第五条", targetScope: "external", targetLawNum: "昭和二十一年法律第三十九号" }],
+        });
+    });
+
+    it("Success case: name declared without square brackets in the parentheses with LawNum (以下単に法という)", async () => {
+        const lawtext = `\
+第一条　職業安定法（昭和二十二年法律第百四十一号。以下単に法という。）第三条の規定は、…とする。
+
+第二条　法第四条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第四条"), {
+            declarations: [["LawTitle", "昭和二十二年法律第百四十一号"]],
+            pfs: [{ name: "第四条", targetScope: "external", targetLawNum: "昭和二十二年法律第百四十一号" }],
+        });
+    });
+
+    it("Success case: name not in a definition without square brackets is not declared", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　この規定は、以下法という語を用いない場合に限り、適用する。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(declarationsOf(analysis, "法"), []);
+    });
+
+    it("Success case: words limiting the alias in the parentheses with LawNum (を除き、以下「法」という)", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　放射性同位元素等の規制に関する法律（昭和三十二年法律第百六十七号。第二十条の三第二号及び第二十条の四第一号を除き、以下「法」という。）第二条第二項の放射性同位元素は、…とする。
+
+第二条　法第三条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第三条"), {
+            declarations: [["LawTitle", "昭和三十二年法律第百六十七号"]],
+            pfs: [{ name: "第三条", targetScope: "external", targetLawNum: "昭和三十二年法律第百六十七号" }],
+        });
+    });
+
+    it("Success case: alias with a scope after \"。\" in the parentheses with LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　統計法（平成十九年法律第五十三号。次条において「法」という。）第二条第四項に規定する基幹統計である学校基本統計を作成するための調査は、…とする。
+
+第二条　法第三条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第三条"), {
+            declarations: [["LawTitle", "平成十九年法律第五十三号"]],
+            pfs: [{ name: "第三条", targetScope: "external", targetLawNum: "平成十九年法律第五十三号" }],
+        });
+    });
+
+    it("Success case: alias followed by \"ト謂フ\"", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　鉄道に関する技術上の基準を定める省令（平成十三年国土交通省令第百五十一号以下「鉄道技術基準省令」ト謂フ）第二十三条第三項ノ規定ニ依ル
+
+第二条　鉄道技術基準省令第三十五条第一項ノ規定ニ依ル
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "鉄道技術基準省令", "第三十五条"), {
+            declarations: [["LawTitle", "平成十三年国土交通省令第百五十一号"]],
+            pfs: [{ name: "第三十五条", targetScope: "external", targetLawNum: "平成十三年国土交通省令第百五十一号" }],
+        });
+    });
+
+    it("Success case: alias in the parentheses following the parentheses with LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　水路業務法（昭和二十五年法律第百二号）（以下「法」という。）第五条第二項に規定する水路測量標の種類は、…とする。
+
+第二条　法第六条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第六条"), {
+            declarations: [["LawTitle", "昭和二十五年法律第百二号"]],
+            pfs: [{ name: "第六条", targetScope: "external", targetLawNum: "昭和二十五年法律第百二号" }],
+        });
+    });
+
+    it("Success case: words limiting the alias in the parentheses following the parentheses with LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　私的独占の禁止及び公正取引の確保に関する法律（昭和二十二年法律第五十四号）（中小企業等協同組合法（昭和二十四年法律第百八十一号）第百八条において準用する場合を含む。以下「法」という。）に定めるもののほか、この規則の定めるところによる。
+
+第二条　法第四十七条の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "法", "第四十七条"), {
+            declarations: [["LawTitle", "昭和二十二年法律第五十四号"]],
+            pfs: [{ name: "第四十七条", targetScope: "external", targetLawNum: "昭和二十二年法律第五十四号" }],
+        });
+    });
+
+    it("Success case: words without PointerRanges preceding the alias are not accepted as limiting words", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　沖縄の労働者災害補償保険法（千九百六十三年立法第七十八号。以下「沖縄労災法」という。）第四十八条の七第一項の承認を受けている者は、…とする。
+
+第二条　沖縄労災法第三十八条第一項の規定による…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            declarationsOf(analysis, "沖縄労災法").map(d => d.type),
+            ["Keyword"],
+        );
+        assert.notDeepInclude(
+            pfsOf(analysis).filter(pf => pf.name === "第三十八条"),
+            { name: "第三十八条", targetScope: "external", targetLawNum: "昭和二十二年法律第五十号" },
+        );
+    });
+
+    it("Success case: definition in a sentence whose value is a LawRef with LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第二条　この法律において「道路会社法」とは、高速道路株式会社法（平成十六年法律第九十九号）をいう。
+２　この法律において「高速道路」とは、道路会社法第二条第二項に規定する高速道路をいう。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(resolutionOf(analysis, "道路会社法", "第二条"), {
+            declarations: [["LawTitle", "平成十六年法律第九十九号"]],
+            pfs: [{ name: "第二条", targetScope: "external", targetLawNum: "平成十六年法律第九十九号" }],
+        });
+    });
+
+    it("Success case: law title not in the law list, referred with LawNum in the enact statement", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+自動車検査独立行政法人の設立に伴う関係政令の整備等に関する政令
+（平成十三年政令第二百九十七号）
+
+:enact-statement:内閣は、自動車検査独立行政法人法（平成十一年法律第二百十八号）第十五条第四項並びに附則第二条第一項の規定に基づき、この政令を制定する。
+
+第一条　自動車検査独立行政法人法（以下「法」という。）附則第二条第一項の政令で定める国土交通省の部局又は機関は、次に掲げる部局又は機関とする。
+
+第二条　法附則第六条に規定する政令で定める国有財産は、…とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            declarationsOf(analysis, "法").map(d => [d.type, (d.value && !d.value.isCandidate) ? d.value.text : null]),
+            [["LawTitle", "平成十一年法律第二百十八号"]],
+        );
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).map(r => [r.text, r.lawNum]).filter(([text]) => text?.includes("以下")),
+            [["自動車検査独立行政法人法（以下「法」という。）", "平成十一年法律第二百十八号"]],
+        );
+    });
+
+    it("Success case: the common end of texts is not a law title unless it starts after a punctuation in the text with LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　この府令は、特定目的会社による特定資産の流動化に関する法律等の一部を改正する法律（平成十二年法律第九十七号）の施行の日から施行する。
+
+第二条　改正前の証券投資信託及び証券投資法人に関する法律（以下この条において「旧投信法」という。）第二十五条に規定する信託約款については、適用しない。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            declarationsOf(analysis, "旧投信法").map(d => d.type),
+            ["Keyword"],
+        );
+    });
+
+    it("Success case: the law title in the law list is preferred to the 件名", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　刑法第七十七条の罪に係る訴訟の第一審
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第七十七条"),
+            [{ name: "第七十七条", targetScope: "external", targetLawNum: "明治四十年法律第四十五号" }],
+        );
+    });
+
+    it("Success case: \"同法\" refers to an act, not an order declared in between", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　廃棄物の処理及び清掃に関する法律施行令の一部を改正する政令（平成九年政令第二百六十九号。以下「廃掃法改正令」という。）の施行の日から施行する。
+
+第二条　廃棄物の処理及び清掃に関する法律第十五条第一項の許可に係るもの（廃掃法改正令附則第二条第二項の規定の適用を受けるものを除く。）及び同法第十五条の四の二第一項の認定に係るもの
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同法" || pf.name === "第十五条の四の二"),
+            [
+                { name: "同法", targetScope: "external", targetLawNum: "昭和四十五年法律第百三十七号" },
+                { name: "第十五条の四の二", targetScope: "external", targetLawNum: "昭和四十五年法律第百三十七号" },
+            ],
+        );
+    });
+
+    it("Success case: \"同法\" refers to a law named \"…法\" whose LawNum is an order", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　出入国管理及び難民認定法（昭和二十六年政令第三百十九号）第七条の二第一項の規定による申請、同法第十九条の十第一項の規定による届出
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同法"),
+            [{ name: "同法", targetScope: "external", targetLawNum: "昭和二十六年政令第三百十九号" }],
+        );
+    });
+
+    it("Success case: \"同令\" refers to a ministerial ordinance named \"…規則\", not an order named \"…令\" written before", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条の四の二　地方税法施行令（昭和二十五年政令第二百四十五号。以下「政令」という。）第六条の十第一項に規定する総務省令で定める振替債は、振替国債（その権利の帰属が社債、株式等の振替に関する法律（平成十三年法律第七十五号）の規定による振替口座簿の記載又は記録により定まるものとされる国債をいう。）とする。
+
+第一条の九の六　法第二十三条第一項第四号の二イ（１）に規定する総務省令で定める剰余金は、会社計算規則（平成十八年法務省令第十三号）第二十九条第二項第一号に規定する額とする。
+
+第三条の十三の四　政令第十条の二に規定する総務省令で定める金額は、会社法第四百三十一条又は第六百十四条に規定する一般に公正妥当と認められる企業会計の慣行に従い、会社計算規則の規定に基づき計算した同令第七十六条第二項第三号又は第三項第三号に規定する資本剰余金の金額（同法第二条第一号に規定する会社以外の法人にあつては、これらに準ずる金額）とする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同令" || pf.name === "同法"),
+            [
+                { name: "同令", targetScope: "external", targetLawNum: "平成十八年法務省令第十三号" },
+                { name: "同法", targetScope: "external", targetLawNum: "平成十七年法律第八十六号" },
+            ],
+        );
+        assert.deepStrictEqual(
+            analysis.pointerRangesList
+                .flatMap(pointerRanges => (findELs(pointerRanges, isPF) as ____PF[]))
+                .filter(pf => pf.attr.relPos === "SAME" && pf.attr.targetType === "Law")
+                .map(pf => [pf.attr.name, pf.attr.targetLawKind]),
+            [["同令", "令"], ["同法", "法"]],
+        );
+    });
+
+    it("Success case: \"同法\" refers to a law whose name is not recognized, by the LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　平成二十二年度等における子ども手当の支給に関する法律（平成二十二年法律第十九号）第二十条第一項の規定により適用される児童手当法の一部を改正する法律（平成二十四年法律第二十四号）附則第十一条の規定によりなおその効力を有するものとされた同法第一条の規定による改正前の児童手当法（昭和四十六年法律第七十三号。以下「旧児童手当法」という。）第二十条の拠出金に関しては、第百五十九条の二の規定を準用する。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同法"),
+            [{ name: "同法", targetScope: "external", targetLawNum: "平成二十四年法律第二十四号" }],
+        );
+    });
+
+    it("Success case: \"同規則\" refers to a law named \"…規則\"", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　恩給給与規則（大正十二年勅令第三百六十九号）の規定にかかわらず、同規則の規定により本属庁を経て提出すべき恩給請求書類は、それぞれ、法第十四条の規定により総務大臣が裁定すべき恩給に係るものは、沖縄県知事を経由して総務大臣に、同条の規定により元沖縄県以外の都道府県の知事が裁定すべき恩給に係るものは、直接当該都道府県の知事に提出するものとし、同規則第二十二条の規定により本属庁が行うべき事務は、法第十四条の規定により総務大臣が裁定すべき恩給に係るものは、沖縄県知事が、同条の規定により元沖縄県以外の都道府県の知事が裁定すべき恩給に係るものは、当該都道府県の知事が行うものとする。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同規則" || pf.name === "第二十二条"),
+            [
+                { name: "同規則", targetScope: "external", targetLawNum: "大正十二年勅令第三百六十九号" },
+                { name: "同規則", targetScope: "external", targetLawNum: "大正十二年勅令第三百六十九号" },
+                { name: "第二十二条", targetScope: "external", targetLawNum: "大正十二年勅令第三百六十九号" },
+            ],
+        );
+    });
+
+    it("Success case: \"同法\" refers to a law cited only by the LawNum", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+第一条　昭和三十三年法律第百二十六号第一条の二第二項において準用する同法第一条第二項の規定により従前の年金額をもつて改定年金額とされた年金
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "同法"),
+            [{ name: "同法", targetScope: "external", targetLawNum: "昭和三十三年法律第百二十六号" }],
+        );
+    });
+});

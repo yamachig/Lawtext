@@ -87,7 +87,7 @@ describe("Test $lawRef", () => {
             assert.deepStrictEqual(result.value.value.lawRefInfo.aliasInfo?.following, true);
 
             // console.log(JSON.stringify(result.value.value.lawRefInfo.nameInfo?.nameSquareParentheses.json(true), undefined, 2));
-            assert.deepStrictEqual(result.value.value.lawRefInfo.aliasInfo?.nameSquareParentheses.json(true), expectedNameSquareParentheses);
+            assert.deepStrictEqual((result.value.value.lawRefInfo.aliasInfo?.name.kind === "square" ? result.value.value.lawRefInfo.aliasInfo.name.parentheses.json(true) : null), expectedNameSquareParentheses);
 
             assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
         }
@@ -243,7 +243,7 @@ describe("Test $lawRef", () => {
             // console.log(JSON.stringify(result.value.value.lawRefInfo.lawNum.json(true), undefined, 2));
             assert.deepStrictEqual(result.value.value.lawRefInfo.lawNum.json(true), expectedLawNum);
 
-            assert.deepStrictEqual(result.value.value.lawRefInfo.aliasInfo?.nameSquareParentheses.json(true), expectedNameSquareParentheses);
+            assert.deepStrictEqual((result.value.value.lawRefInfo.aliasInfo?.name.kind === "square" ? result.value.value.lawRefInfo.aliasInfo.name.parentheses.json(true) : null), expectedNameSquareParentheses);
 
             assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
         }

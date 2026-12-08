@@ -11,6 +11,7 @@ import makeRangesRule from "../../../parser/cst/rules/makeRangesRule.ts";
 import { $ROUND_PARENTHESES_INLINE } from "../../../parser/cst/rules/$sentenceChildren.ts";
 import { type WithErrorRule, type WithErrorValue } from "../../../parser/cst/util.ts";
 import { ptnLawNumLike } from "../../../law/lawNum.ts";
+import { lawKindWords, type LawKindWord } from "../../../law/lawKindWord.ts";
 import type { Empty, MatchResult } from "generic-parser";
 import { Rule } from "generic-parser";
 import type { Env } from "../../../parser/cst/env.ts";
@@ -65,6 +66,8 @@ const makeRanges: RangesMaker<
     };
 };
 
+
+const ptnLawKindWord = new RegExp(`^(?:${lawKindWords.join("|")})`);
 
 export const reSuppressPointerRanges = new RegExp(`^(?:[ァ-ヿ]{2,}|(?=[${latinLetters}]*(?![${romanDigits}])[${latinLetters}])[${latinLetters}]+)`);
 export const pointerRangesCandidateChars = `${irohaChars}明大昭平令第前次こ本同付附iIｉＩvVｖＶxXｘＸ日`;
@@ -363,7 +366,24 @@ export const $firstOnlyPointerFragment = factory
             .action(r => r
                 .sequence(c => c
                     .and(r => r.seqEqual("同"))
-                    .and(r => r.regExp(/^[法編章節款目章条項号表]/), "type_char"),
+                    .and(r => r.regExp(ptnLawKindWord), "kindWord"),
+                )
+            , (({ text, kindWord, range }) => {
+                return new ____PF({
+                    relPos: RelPos.SAME,
+                    targetType: "Law",
+                    name: text(),
+                    targetLawKind: kindWord as LawKindWord,
+                    range: range(),
+                });
+            })
+            )
+        )
+        .or(r => r
+            .action(r => r
+                .sequence(c => c
+                    .and(r => r.seqEqual("同"))
+                    .and(r => r.regExp(/^[編章節款目章条項号表]/), "type_char"),
                 )
             , (({ text, type_char, range }) => {
                 return new ____PF({

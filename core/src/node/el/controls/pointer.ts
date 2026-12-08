@@ -1,5 +1,6 @@
 import { EL } from "../index.ts";
 import type * as std from "../../../law/std/index.ts";
+import type { LawKindWord } from "../../../law/lawKindWord.ts";
 import type { SentenceChildEL } from "../../cst/inline.ts";
 import { __Parentheses } from "./parentheses.ts";
 
@@ -51,6 +52,7 @@ export interface PFOptions {
     name: string;
     num?: string | null;
     count?: "all" | `${number}` | null;
+    targetLawKind?: LawKindWord | null;
     range: [start: number, end: number] | null,
 }
 
@@ -65,6 +67,7 @@ export class ____PF extends EL {
         name: string,
         num?: string,
         count?: string,
+        targetLawKind?: LawKindWord, // e.g. "令" of "同令"
 
         // The following attributes are set during the locate process
         targetScope?: "internal" | "external",
@@ -93,6 +96,7 @@ export class ____PF extends EL {
             name,
             num = null,
             count = null,
+            targetLawKind = null,
         } = {
             ...options,
         };
@@ -104,6 +108,7 @@ export class ____PF extends EL {
         };
         if (num !== null) this.attr.num = num;
         if (count !== null) this.attr.count = count;
+        if (targetLawKind !== null) this.attr.targetLawKind = targetLawKind;
 
         this.children = [name];
     }

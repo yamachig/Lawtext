@@ -95,6 +95,14 @@ interface LawNumStruct {
 }
 
 const reLawNum = new RegExp(`^${ptnLawNum}$`);
+
+export const lawTypeTextOf = (lawNum: string): string | null => {
+    const m = lawNum.match(reLawNum);
+    if (!m) return null;
+    const { type1, type2, type3, type4 } = m.groups ?? {};
+    return [type1 ?? "", type2 ?? "", type3 ?? "", type4 ?? ""].join("") || null;
+};
+
 export const parseLawNum = (lawNum: string): LawNumStruct => {
 
     const ret: LawNumStruct = {

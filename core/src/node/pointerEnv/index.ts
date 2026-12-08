@@ -8,9 +8,10 @@ import type { SentenceTextRange } from "../container/sentenceEnv.ts";
 import { enumerateSentenceTexts, sentenceTextPosLt as posLt } from "../container/sentenceEnv.ts";
 import { EL } from "../el/index.ts";
 import type { ____Declaration, ____PF, ____Pointer } from "../el/controls/index.ts";
-import { ____LawRef, ____VarRef, __Parentheses } from "../el/controls/index.ts";
+import { ____LawNum, ____LawRef, ____VarRef, __Parentheses } from "../el/controls/index.ts";
 import { RelPos, sentencePartTargetTypes } from "../el/controls/index.ts";
 import makePath from "../../path/v1/make.ts";
+import { isReferredByLawKindWord } from "../../law/lawKindWord.ts";
 import { articleGroupTags, parseAppdxItemName, paragraphItemTags, supplProvisionAppdxItemTags } from "../../law/std/helpers.ts";
 import { makeTextFragments } from "./textFragments.ts";
 
@@ -112,6 +113,11 @@ const resolveLawRefFromEL = (
     return null;
 };
 
+
+const writtenLawNameOf = (pointerLike: [____VarRef, ____LawRef] | ____LawRef): string => {
+    if (Array.isArray(pointerLike)) return pointerLike[0].attr.refName;
+    return pointerLike.children.filter(c => !(c instanceof __Parentheses || c instanceof ____LawNum)).map(c => (typeof c === "string" ? c : c.text())).join("");
+};
 
 export const externalPathTagOf = (fragment: ____PF, parentPath: string): string | null => {
     const { targetType } = fragment.attr;
@@ -351,8 +357,7 @@ export class PointerEnv {
 
             const currentTextRange = this.sentenceEnv.textRageOfEL(this.pointer);
             const sameTargetType = fragments[0].attr.targetType;
-            let referredPointerLike: PointerLike | null = null;
-
+            const { targetLawKind } = fragments[0].attr;
             const processPointerLike = (pointerLike: PointerLike) => {
                 if (pointerLike instanceof PointerEnv) {
                     if (pointerLike === this) return null;
@@ -360,31 +365,34 @@ export class PointerEnv {
                         return pointerLike;
                     }
                 } else if (Array.isArray(pointerLike) || pointerLike instanceof ____LawRef) {
-                    if (sameTargetType === "Law") {
+                    const lawRef = Array.isArray(pointerLike) ? pointerLike[1] : pointerLike;
+                    if (sameTargetType === "Law" && (!targetLawKind || isReferredByLawKindWord(targetLawKind, writtenLawNameOf(pointerLike), lawRef.attr.lawNum))) {
                         return pointerLike;
                     }
                 } else { throw assertNever(pointerLike); }
                 return null;
             };
 
-            if (currentTextRange) {
-                for (const { pointerLike, textRange } of this.sentenceEnv.pointerLikes.toReversed()) {
-                    if (!textRange || textRange[1] <= currentTextRange[0]) {
-                        referredPointerLike = processPointerLike(pointerLike);
-                        if (referredPointerLike) break;
+            const findReferredPointerLike = () => {
+                if (currentTextRange) {
+                    for (const { pointerLike, textRange } of this.sentenceEnv.pointerLikes.toReversed()) {
+                        if (!textRange || textRange[1] <= currentTextRange[0]) {
+                            const found = processPointerLike(pointerLike);
+                            if (found) return found;
+                        }
                     }
                 }
-            }
-
-            if (!referredPointerLike) {
                 const sentenceEnvs = this.sentenceEnv.container.allSentenceEnvs.slice(this.sentenceEnv.container.sentenceRange[0], this.sentenceEnv.index);
-                loop: for (const sentenceEnv of sentenceEnvs.toReversed()) {
+                for (const sentenceEnv of sentenceEnvs.toReversed()) {
                     for (const { pointerLike } of sentenceEnv.pointerLikes.toReversed()) {
-                        referredPointerLike = processPointerLike(pointerLike);
-                        if (referredPointerLike) break loop;
+                        const found = processPointerLike(pointerLike);
+                        if (found) return found;
                     }
                 }
-            }
+                return null;
+            };
+
+            const referredPointerLike = findReferredPointerLike();
 
             if (!referredPointerLike) {
                 // console.warn(`No seriesPrev and namingParent for ${this.pointer.text()}`);

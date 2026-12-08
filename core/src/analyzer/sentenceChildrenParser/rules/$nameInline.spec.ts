@@ -102,8 +102,8 @@ describe("Test $nameInline", () => {
             // console.log(JSON.stringify(result.value.value.pointerRanges?.json(true), undefined, 2));
             assert.deepStrictEqual(result.value.value.pointerRanges?.json(true), expectedPointerRanges);
             assert.deepStrictEqual(result.value.value.following, false);
-            // console.log(JSON.stringify(result.value.value.nameSquareParentheses.json(true), undefined, 2));
-            assert.deepStrictEqual(result.value.value.nameSquareParentheses.json(true), expectedNameSquareParentheses);
+            // console.log(JSON.stringify((result.value.value.name.kind === "square" ? result.value.value.name.parentheses.json(true) : null), undefined, 2));
+            assert.deepStrictEqual((result.value.value.name.kind === "square" ? result.value.value.name.parentheses.json(true) : null), expectedNameSquareParentheses);
             assert.deepStrictEqual(result.value.errors.map(e => e.message), expectedErrorMessages);
         }
     });
