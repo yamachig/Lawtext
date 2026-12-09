@@ -103,6 +103,31 @@ test("test peekView of an external subitem", async ({ page }, testInfo) => {
     await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
 });
 
+test("test peekView inside a table cell opens across the law body", async ({ page }, testInfo) => {
+    await page.goto("/#/v1:428M60000008031/a=16/p=2");
+
+    const row = page.locator("tr").filter({ hasText: /^第五条接続会計規則別表第三自らの接続会計規則/ });
+    const cell = row.locator("td").nth(2);
+    await cell.getByText(/^接続会計規則$/).first().click();
+    await expect(cell).toContainText(/第二条第一項　この省令において使用する用語は、/, { timeout: 10000 });
+
+    await testInfo.attach("table cell", { body: await page.screenshot(), contentType: "image/png" });
+
+    const peek = cell.locator(".lawtext-container-ref-open > div");
+    const peekBox = await peek.boundingBox();
+    const cellBox = await cell.boundingBox();
+    const tableBox = await row.locator("xpath=ancestor::table[1]").boundingBox();
+    const viewportWidth = page.viewportSize()?.width ?? 0;
+    expect(peekBox && cellBox && tableBox).toBeTruthy();
+    if (!peekBox || !cellBox || !tableBox) return;
+    expect(peekBox.x).toBeLessThan(cellBox.x);
+    expect(peekBox.x).toBeLessThanOrEqual(tableBox.x + 1);
+    expect(peekBox.x + peekBox.width).toBeLessThanOrEqual(tableBox.x + tableBox.width + 1);
+    expect(peekBox.x + peekBox.width).toBeLessThanOrEqual(viewportWidth);
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
 const getScrollTop = (page: import("@playwright/test").Page) => page.locator(".law-anchor-scroll-box").evaluate(el => el.scrollTop);
 
 const scrollTo = async (page: import("@playwright/test").Page, scrollTop: number) => {

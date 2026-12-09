@@ -165,6 +165,7 @@ export const PeekView = (props: HTMLComponentProps & PeekViewProps) => {
                         fontSize: 0,
                         fontWeight: "normal",
                         position: "absolute",
+                        right: 0,
                         zIndex: 100,
                         color: "initial",
                     }}
