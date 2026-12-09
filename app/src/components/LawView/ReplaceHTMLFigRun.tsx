@@ -21,7 +21,7 @@ export const ReplaceHTMLFigRun: React.FC<WrapperComponentProps> = props => {
     const lawXMLStruct = ("lawXMLStruct" in lawData) ? lawData.lawXMLStruct : null;
 
     if (!lawXMLStruct) {
-        return <>[{el.attr.src}]</>;
+        return <FigPlaceholderSpan>[{el.attr.src}]</FigPlaceholderSpan>;
     }
 
     return <LazyFigRun {...props} lawXMLStruct={lawXMLStruct} src={el.attr.src} />;
@@ -56,17 +56,17 @@ const LazyFigRun: React.FC<WrapperComponentProps & { lawXMLStruct: LawXMLStruct,
 
     if (state.status === "waiting") {
         return (
-            <span ref={observedRef}>
+            <FigPlaceholderSpan ref={observedRef}>
                 {pictMimeTypeOf(src) === "application/pdf"
                     ? <FigIframeDummy>[{src}] <FigLoading /></FigIframeDummy>
                     : <>[{src}] <FigLoading /></>
                 }
-            </span>
+            </FigPlaceholderSpan>
         );
     } else if (state.status === "error") {
-        return <>[{src}]（添付ファイルを読み込めませんでした）</>;
+        return <FigPlaceholderSpan>[{src}]（添付ファイルを読み込めませんでした）</FigPlaceholderSpan>;
     } else if (!state.figData) {
-        return <>[{src}]</>;
+        return <FigPlaceholderSpan>[{src}]</FigPlaceholderSpan>;
     } else if (state.figData.type.includes("pdf")) {
         return <iframe className="fig-iframe" src={state.figData.url} />;
     } else {
@@ -79,6 +79,10 @@ const LazyFigRun: React.FC<WrapperComponentProps & { lawXMLStruct: LawXMLStruct,
         );
     }
 };
+
+const FigPlaceholderSpan = styled.span`
+overflow-wrap: anywhere;
+`;
 
 const FigLoading: React.FC = () => (
     <span className="fig-loading text-muted">読み込み中...</span>

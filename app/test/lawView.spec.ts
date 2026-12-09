@@ -488,6 +488,25 @@ test("test peekView of an item inside an external appendix item found by the tit
     await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
 });
 
+test("test placeholders of attached files do not overflow the law body on a narrow screen", async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 393, height: 851 });
+    await page.route("https://laws.e-gov.go.jp/api/2/attachment/**", () => { /* keep the placeholders loading */ });
+
+    await page.goto("/#/v1:325M50080000014");
+    await page.locator(".law-title").waitFor({ state: "visible" });
+    await page.locator(".spinner-border").waitFor({ state: "hidden" });
+
+    const placeholder = page.getByText("[./pict/2JH00000018219.jpg]");
+    await placeholder.scrollIntoViewIfNeeded();
+    await expect(placeholder.locator(".fig-loading")).toHaveText("読み込み中...");
+    await testInfo.attach("loading-placeholder", { body: await page.screenshot(), contentType: "image/png" });
+
+    const [scrollWidth, clientWidth] = await page.locator(".law-anchor-scroll-box").evaluate(el => [el.scrollWidth, el.clientWidth]);
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+
+    await expect(page.locator("body")).not.toContainText("エラーが発生しました：");
+});
+
 test("test lazy loading of attached files", async ({ page }, testInfo) => {
     const apiRequests: URL[] = [];
     page.on("request", request => {
