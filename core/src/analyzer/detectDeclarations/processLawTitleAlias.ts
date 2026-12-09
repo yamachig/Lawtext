@@ -22,7 +22,13 @@ export interface LawTitleAliasLawRef {
     sentenceEnv: SentenceEnv,
 }
 
-export type LawTitleResolvedBy = "declared" | "lawList";
+export type LawTitleResolvedBy = "ownLawTitle" | "declared" | "lawList";
+
+const resolvedByText: Record<LawTitleResolvedBy, string> = {
+    ownLawTitle: "この法令自身の題名",
+    declared: "同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称",
+    lawList: "法令の一覧の題名",
+};
 
 export interface ResolvedLawTitle {
     lawNum: string,
@@ -33,7 +39,7 @@ export const lawTitleWithoutLawNumMessage = (
     processName: string,
     lawTitle: string,
     { lawNum, resolvedBy }: ResolvedLawTitle,
-) => `${processName}: 法令番号のない法令名「${lawTitle}」を、${resolvedBy === "declared" ? "同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称" : "法令の一覧の題名"}から、法令番号「${lawNum}」の法令に結び付けました。`;
+) => `${processName}: 法令番号のない法令名「${lawTitle}」を、${resolvedByText[resolvedBy]}から、法令番号「${lawNum}」の法令に結び付けました。`;
 
 const reFollowingText = /以下(?:単に)?$/;
 const reLimitingWords = /を除き|を除く|を含む|に限る|において/;
@@ -54,7 +60,7 @@ class LawTitleResolver {
         lawRefs: readonly ____LawRef[],
         private lawNumsByLawTitle: LawNumsByLawTitle | null,
         lawTitleByLawNum: LawTitleByLawNum | null,
-        private ownLawNum: string | null,
+        private ownLaw: std.OwnLaw,
         sentenceEnvsStruct: SentenceEnvsStruct | null = null,
     ) {
         // The LawRef's with LawNum whose law titles are not cut out by processLawRef:
@@ -125,21 +131,25 @@ class LawTitleResolver {
 
     public isLawTitle(lawTitle: string, sentenceTextRange: SentenceTextRange): boolean {
         return (
-            ((this.lawNumsByLawTitle?.(lawTitle).length ?? 0) > 0)
+            (lawTitle === this.ownLaw.lawTitle)
+            || ((this.lawNumsByLawTitle?.(lawTitle).length ?? 0) > 0)
             || (this.getDeclaredLawNums(lawTitle, sentenceTextRange).size > 0)
         );
     }
 
     /**
+     * The own law is also resolved (to the LawNum of the law itself), and the references to it are located
+     * in the law itself (see PointerEnv.getLocated).
+     * e.g. "国民健康保険法施行令（以下「施行令」という。）" in 国民健康保険法施行令,
+     *      "改正前の弁理士法（以下「旧法」という。）" in 弁理士法 (the versions are not distinguished).
      * @param sentenceTextRange - The position of the law title, used to check the scopes of aliases.
      */
     public resolve(lawTitle: string, sentenceTextRange: SentenceTextRange): ResolvedLawTitle | null {
-        const resolved = this.resolveLawNum(lawTitle, sentenceTextRange);
-        if (resolved === null || resolved.lawNum === this.ownLawNum) return null;
-        return resolved;
-    }
+        // 0. The title of the law itself
+        if (lawTitle === this.ownLaw.lawTitle && this.ownLaw.lawNum !== null) {
+            return { lawNum: this.ownLaw.lawNum, resolvedBy: "ownLawTitle" };
+        }
 
-    private resolveLawNum(lawTitle: string, sentenceTextRange: SentenceTextRange): ResolvedLawTitle | null {
         // 1. LawTitle referred with LawNum in the same law, or alias declared with LawNum (within its scope)
         //    e.g. "内閣は、電波法（昭和二十五年法律第百三十一号）..." in the enact statement
         const declaredLawNums = this.getDeclaredLawNums(lawTitle, sentenceTextRange);
@@ -197,7 +207,7 @@ class LawTitleResolver {
     ): ResolvedLawTitle & { lawTitle: string } | null {
         let found: { lawTitle: string, lawNums: Set<string> } | null = null;
         for (const { lawNum, precedingText } of this.unlistedLawTitleContexts) {
-            if (lawNum === this.ownLawNum) continue;
+            if (lawNum === this.ownLaw.lawNum) continue;
             let length = 0;
             while (
                 length < text.length && length < precedingText.length
@@ -233,13 +243,6 @@ const lawTitleRangeAtEnd = (
     end: { sentenceIndex: sentenceEnv.index, textOffset: textRange[1] },
 });
 
-const getOwnLawNum = (sentenceEnvsStruct: SentenceEnvsStruct): string | null => {
-    const rootEL = sentenceEnvsStruct.rootContainer.el;
-    if (!std.isLaw(rootEL)) return null;
-    const lawNum = rootEL.children.find(std.isLawNum);
-    return lawNum ? lawNum.text() : null;
-};
-
 /**
  * Find the longest law title at the end of the run of the inline text elements
  * (e.g. "激<Ruby>甚<Rt>じん</Rt></Ruby>災害に対処するための特別の財政援助等に関する法律",
@@ -259,7 +262,7 @@ const findLawTitleAtEndOfRun = (
     );
     const listedResolved = listedLawTitle && resolver.resolve(listedLawTitle, lawTitleRangeAtEnd(sentenceEnv, run.textRange, listedLawTitle));
     // The unlisted law title is used only if it is longer than the listed one.
-    // e.g. "弁理士法" of "改正後の弁理士法（以下「新法」という。）" in 弁理士法 is the own law (not linked),
+    // e.g. "弁理士法" of "改正後の弁理士法（以下「新法」という。）" in 弁理士法 is the own law,
     //      not the old 弁理士法（大正十年法律第百号）.
     const unlistedCandidate = listedResolved ? null : resolver.findUnlistedLawTitleAtEnd(run.text, canStartAt);
     const unlisted = (unlistedCandidate && unlistedCandidate.lawTitle.length > (listedLawTitle?.length ?? 0)) ? unlistedCandidate : null;
@@ -570,6 +573,7 @@ const processDefinitionAlias = (
  * but by processLawTitleBeforePointerRanges (after detectVariableReferences).
  *
  * The LawNum is searched in the following order:
+ * 0. the title of the law itself (the LawTitle element), resolved to the LawNum of the law itself
  * 1. LawTitles referred with LawNum in the same law (the suggestedLawTitle of the LawRef's),
  *    or aliases declared with LawNum in the same law (only within the scopes of the declarations)
  * 2. the law list (only if the LawTitle is unique, or can be chosen by the LawNum's referred in the same law)
@@ -593,7 +597,7 @@ export const processLawTitleAlias = (
         lawRefs,
         lawNumsByLawTitle,
         lawTitleByLawNum,
-        getOwnLawNum(sentenceEnvsStruct),
+        std.ownLawOf(sentenceEnvsStruct.rootContainer.el),
         sentenceEnvsStruct,
     );
 
@@ -703,7 +707,8 @@ const processLawTitleBeforePointerRangesInEL = (
  *   The versions ("旧", "改正前の", etc.) are not distinguished, and a law title not in the law list
  *   (a repealed law, a common name, etc.) whose end matches a shorter law title is linked to the shorter one
  *   (e.g. "失業保険法第十条" → 保険法).
- * - The own law is not linked (left as it is).
+ * - The own law is also linked (to the LawNum of the law itself), and the PointerRanges is located in the law itself
+ *   (e.g. "地方自治法施行令第百十二条" in 地方自治法施行令).
  *
  * The LawNum is resolved in the same way as processLawTitleAlias (LawTitleResolver.resolve).
  * (The aliases declared with LawNum are already replaced by ____VarRef's within their scopes,
@@ -727,7 +732,7 @@ export const processLawTitleBeforePointerRanges = (
         lawRefs,
         lawNumsByLawTitle,
         lawTitleByLawNum,
-        getOwnLawNum(sentenceEnvsStruct),
+        std.ownLawOf(sentenceEnvsStruct.rootContainer.el),
         sentenceEnvsStruct,
     );
 

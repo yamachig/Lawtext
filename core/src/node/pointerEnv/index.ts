@@ -12,7 +12,7 @@ import { ____LawNum, ____LawRef, ____VarRef, __Parentheses } from "../el/control
 import { RelPos, sentencePartTargetTypes } from "../el/controls/index.ts";
 import makePath from "../../path/v1/make.ts";
 import { isReferredByLawKindWord } from "../../law/lawKindWord.ts";
-import { articleGroupTags, parseAppdxItemName, paragraphItemTags, supplProvisionAppdxItemTags } from "../../law/std/helpers.ts";
+import { articleGroupTags, ownLawOf, parseAppdxItemName, paragraphItemTags, supplProvisionAppdxItemTags } from "../../law/std/helpers.ts";
 import { makeTextFragments } from "./textFragments.ts";
 
 export interface InternalLocatedInfo {
@@ -315,6 +315,33 @@ export class PointerEnv {
         }
     }
 
+    /**
+     * Whether the LawRef refers to the law itself
+     * (e.g. "国民健康保険法施行令（以下「施行令」という。）" in 国民健康保険法施行令; see processLawTitleAlias).
+     * The references to the law itself are located in the law itself, in the same way as "この政令第二条".
+     */
+    private isOwnLaw(lawRef: ____LawRef): boolean {
+        const ownLawNum = ownLawOf(this.sentenceEnvsStruct.rootContainer.el).lawNum;
+        return ownLawNum !== null && lawRef.attr.lawNum === ownLawNum;
+    }
+
+    /**
+     * Locate the fragments in the law itself from the root of the law, in the same way as "この政令第二条"
+     * (in the document order, so that the main provision is found before the supplementary provisions).
+     * e.g. "施行令第二十九条の十八第一項", "塩事業法（平成八年法律第三十九号）附則第二十五条" in the law itself
+     */
+    private locateInOwnLaw(fragments: ____PF[]): InternalLocatedInfo | null {
+        const headContainers = locateContainersFromParent(this.sentenceEnvsStruct.rootContainer, fragments[0]);
+        if (headContainers.length === 0) {
+            // console.warn(`Not located ${this.pointer.text()}`);
+            return null;
+        }
+        return {
+            type: "internal",
+            fragments: locateContainersForFragments(headContainers, fragments),
+        };
+    }
+
     private locateReferred(referredEnv: PointerEnv, options: Required<LocateOptions>): LocatedInfo | null {
         if (referredEnv === this || referredEnv._locating) return null;
         referredEnv.locate(options);
@@ -349,6 +376,12 @@ export class PointerEnv {
                 break;
             }
         }
+
+        // e.g. "施行令第二十九条の十八第一項" in 国民健康保険法施行令, where "施行令" refers to the law itself.
+        // The PointerRanges is located from the root of the law like "この政令第二条" (see locateInOwnLaw),
+        // not from the closest container. ("別表第一" is searched in the whole law in the same way as without the law.)
+        const isPrependedOwnLaw = prependedLawRef !== null && this.isOwnLaw(prependedLawRef);
+        if (isPrependedOwnLaw) prependedLawRef = null;
 
         const fragments = this.pointer.fragments();
 
@@ -443,6 +476,14 @@ export class PointerEnv {
 
             } else if (Array.isArray(referredPointerLike) || referredPointerLike instanceof ____LawRef) {
                 const lawRef = Array.isArray(referredPointerLike) ? referredPointerLike[1] : referredPointerLike;
+
+                if (this.isOwnLaw(lawRef)) {
+                    // e.g. "同令第二条" referring to "地方自治法施行令" in 地方自治法施行令, located like "この政令第二条"
+                    return {
+                        type: "internal",
+                        fragments: locateContainersForFragments([this.sentenceEnvsStruct.rootContainer], fragments),
+                    };
+                }
 
                 return {
                     type: "external",
@@ -583,6 +624,10 @@ export class PointerEnv {
                         fqPrefixFragments: [],
                         skipSameCount: 0,
                     };
+
+                } else if (isPrependedOwnLaw) {
+                    // e.g. "塩事業法（平成八年法律第三十九号）附則第二十五条" in 塩事業法
+                    return this.locateInOwnLaw(fragments);
 
                 } else {
                     // e.g. "附則"
@@ -727,6 +772,10 @@ export class PointerEnv {
                         skipSameCount: 0,
                     };
 
+                } else if (isPrependedOwnLaw) {
+                    // e.g. "施行令第二十九条の十八第一項"
+                    return this.locateInOwnLaw(fragments);
+
                 } else {
                     // e.g. "第二条"
 
@@ -845,7 +894,7 @@ const locateContainersFromParent = (parentContainer: Container, fragment: ____PF
                         && (/^Subitem\d+$/.exec(c.el.tag) !== null)
                     )
                     )
-                && ((c.num ?? null) === fragment.attr.num)
+                && ((c.num ?? null) === (fragment.attr.num ?? null))
                 )
             // || (
             //     (fragment.attr.targetType === "PROVISO")

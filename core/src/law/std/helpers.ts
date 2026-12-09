@@ -421,3 +421,27 @@ export type SupplProvisionAppdxItemTitle =
 
 export const isSupplProvisionAppdxItemTitle = (el: EL | string): el is SupplProvisionAppdxItemTitle =>
     typeof el !== "string" && (supplProvisionAppdxItemTitleTags as readonly string[]).includes(el.tag);
+
+export interface OwnLaw {
+    lawNum: string | null,
+    lawTitle: string | null,
+}
+
+const childELOf = (el: EL, tag: string): EL | undefined => (
+    el.children.find((c): c is EL => typeof c !== "string" && c.tag === tag)
+);
+
+const textWithoutRt = (el: EL): string => (
+    el.children.map(c => (typeof c === "string" ? c : c.tag === "Rt" ? "" : textWithoutRt(c))).join("")
+);
+
+export const ownLawOf = (rootEL: EL): OwnLaw => {
+    if (rootEL.tag !== "Law") return { lawNum: null, lawTitle: null };
+    const lawNum = childELOf(rootEL, "LawNum");
+    const lawBody = childELOf(rootEL, "LawBody");
+    const lawTitle = lawBody && childELOf(lawBody, "LawTitle");
+    return {
+        lawNum: lawNum ? lawNum.text() : null,
+        lawTitle: lawTitle ? textWithoutRt(lawTitle) : null,
+    };
+};

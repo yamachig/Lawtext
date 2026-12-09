@@ -44,6 +44,17 @@ const pfsOf = (analysis: Analysis) => (
         }))
 );
 
+const pfsWithPathOf = (analysis: Analysis) => (
+    analysis.pointerRangesList
+        .flatMap(pointerRanges => (findELs(pointerRanges, isPF) as ____PF[]))
+        .map(pf => ({
+            name: pf.attr.name,
+            targetScope: pf.attr.targetScope,
+            targetLawNum: pf.attr.targetLawNum,
+            targetPath: pf.attr.targetPath,
+        }))
+);
+
 const lawTitleMessagesOf = (analysis: Analysis) => (
     analysis.errors
         .map(e => e.message)
@@ -238,10 +249,10 @@ describe("Test processLawTitleAlias", () => {
             [["LawTitle", "昭和三十三年政令第三百七号"]],
         );
 
-        // The own law is not linked as an external law.
+        // The law itself is linked to the LawNum of the law itself, and "施行規則第一条" is located in the law itself.
         assert.deepStrictEqual(
             declarationsOf(analysis, "施行規則").map(d => [d.type, d.value?.isCandidate === false && d.value.text]),
-            [["Keyword", "電波法施行規則"]],
+            [["LawTitle", "昭和二十五年電波監理委員会規則第十四号"]],
         );
 
         // Not a law title.
@@ -256,7 +267,15 @@ describe("Test processLawTitleAlias", () => {
                 ["電波法（昭和二十五年法律第百三十一号）", "昭和二十五年法律第百三十一号"],
                 ["電波法", "昭和二十五年法律第百三十一号"],
                 ["電波法関係手数料令", "昭和三十三年政令第三百七号"],
+                ["電波法施行規則", "昭和二十五年電波監理委員会規則第十四号"],
             ],
+        );
+
+        // "施行規則第一条" is not linked to 電波法 (the law in the value of the definition "電波法施行規則"),
+        // but is located in the law itself (第一条 is not in this test case, so it is not located).
+        assert.deepStrictEqual(
+            pfsOf(analysis).filter(pf => pf.name === "第一条"),
+            [{ name: "第一条", targetScope: undefined, targetLawNum: undefined }],
         );
 
         assert.deepStrictEqual(
@@ -269,8 +288,135 @@ describe("Test processLawTitleAlias", () => {
 
         assert.deepStrictEqual(lawTitleMessagesOf(analysis), [
             "processLawTitleAlias: 法令番号のない法令名「電波法関係手数料令」を、法令の一覧の題名から、法令番号「昭和三十三年政令第三百七号」の法令に結び付けました。",
+            "processLawTitleAlias: 法令番号のない法令名「電波法施行規則」を、この法令自身の題名から、法令番号「昭和二十五年電波監理委員会規則第十四号」の法令に結び付けました。",
             "processLawTitleAlias: 法令番号のない法令名「電波法」を、同じ法令の中で法令番号とともに引用された法令名又は法令番号とともに定められた略称から、法令番号「昭和二十五年法律第百三十一号」の法令に結び付けました。",
         ]);
+    });
+
+    it("Success case: law title of the law itself immediately followed by PointerRanges, and \"同令\" referring to it, are located in the law itself", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+地方自治法施行令
+（昭和二十二年政令第十六号）
+
+第百七条　普通地方公共団体の議会及びその解散請求代表者は、左に掲げる施設を使用して、演説会等を開催することができる。
+
+第百十二条　普通地方公共団体の議会の議員がその職を失い又は死亡したときは、解職の投票は、これを行わない。
+
+第百十三条　第百条の二、第百三条から第百五条まで、第百七条、第百八条第二項、第百九条（公職選挙法第十二条第一項及び第四項、第十五条、第十五条の二第四項並びに第二百七十一条に関する部分を除く。）、第百九条の二及び第百九条の三の規定は、普通地方公共団体の議会の議員の解職の投票について準用する。
+
+第百十五条　地方自治法第八十五条第一項の規定により、普通地方公共団体の議会の議員の解職の投票に公職選挙法中普通地方公共団体の選挙に関する規定を準用する場合には、次の表の上欄に掲げる同法の規定中同表の中欄に掲げる字句は、それぞれ同表の下欄に掲げる字句に読み替えるものとする。
+
+  * - 第百六十六条ただし書
+    - 第百六十一条の規定による個人演説会、政党演説会又は政党等演説会
+    - 地方自治法施行令第百十三条において準用する同令第百七条の規定による演説会等
+  * - 第百七十八条
+    - 第百条第一項から第四項まで
+    - 地方自治法施行令第百十二条
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // The title of the law itself is linked to the LawNum of the law itself,
+        // and the following PointerRanges is located in the law itself, like "この政令第百十三条".
+        assert.deepStrictEqual(
+            lawRefsOf(analysis).filter(({ lawNum }) => lawNum === "昭和二十二年政令第十六号").map(({ text, lawNum }) => [text, lawNum]),
+            [
+                ["地方自治法施行令", "昭和二十二年政令第十六号"],
+                ["地方自治法施行令", "昭和二十二年政令第十六号"],
+            ],
+        );
+        assert.deepStrictEqual(
+            pfsWithPathOf(analysis).filter(pf => ["第百十三条", "同令", "第百七条", "第百十二条"].includes(pf.name ?? "")).slice(-4),
+            [
+                { name: "第百十三条", targetScope: "internal", targetLawNum: undefined, targetPath: "Article=113" },
+                { name: "同令", targetScope: "internal", targetLawNum: undefined, targetPath: "" },
+                { name: "第百七条", targetScope: "internal", targetLawNum: undefined, targetPath: "Article=107" },
+                { name: "第百十二条", targetScope: "internal", targetLawNum: undefined, targetPath: "Article=112" },
+            ],
+        );
+        assert.deepStrictEqual(lawTitleMessagesOf(analysis).filter(m => m.includes("「地方自治法施行令」")), [
+            "processLawTitleBeforePointerRanges: 法令番号のない法令名「地方自治法施行令」を、この法令自身の題名から、法令番号「昭和二十二年政令第十六号」の法令に結び付けました。",
+            "processLawTitleBeforePointerRanges: 法令番号のない法令名「地方自治法施行令」を、この法令自身の題名から、法令番号「昭和二十二年政令第十六号」の法令に結び付けました。",
+        ]);
+    });
+
+    it("Success case: alias of the law itself with a version (新法) in the supplementary provision is located from the main provision", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+弁理士法
+（平成十二年法律第四十九号）
+
+  （欠格事由）
+第八条　次の各号のいずれかに該当する者は、前条の規定にかかわらず、弁理士となる資格を有しない。
+  一　拘禁刑以上の刑に処せられた者
+  二　前号に該当する者を除くほか、第七十八条から第八十一条まで若しくは第八十一条の三の罪、特許法第百九十六条から第百九十八条まで若しくは第二百条の罪、実用新案法第五十六条から第五十八条まで若しくは第六十条の罪、意匠法第六十九条から第七十一条まで若しくは第七十三条の罪又は商標法第七十八条から第八十条まで若しくは同法附則第二十八条の罪を犯し、罰金の刑に処せられ、その刑の執行を終わり、又はその刑の執行を受けることがなくなった日から五年を経過しない者
+
+      附　則
+
+  （弁理士の資格に関する経過措置）
+第二条　次に掲げる者は、改正後の弁理士法（以下「新法」という。）第七条に規定する弁理士となる資格を有するものとみなす。
+  一　この法律の施行の際現に弁理士となる資格を有する者
+  二　附則第四条第一項の規定によりなおその効力を有するものとされる改正前の弁理士法（以下「旧法」という。）第二条第二項の弁理士試験に合格した者
+
+  （欠格事由に関する経過措置）
+第三条　新法第八条第二号（商標法附則第二十八条の罪に係る部分を除く。）の規定は、この法律の施行の日（以下「施行日」という。）以後に同号に規定する刑に処せられた者について適用し、施行日前に旧法第五条第二号に規定する刑に処せられた者の当該刑に係る欠格事由については、なお従前の例による。
+
+  （懲戒処分に関する経過措置）
+第八条　この法律の施行の際現に弁理士である者について、施行日前に、旧法において懲戒の処分の理由とされる事実で、これに相当する事実が新法においても懲戒の処分の理由とされているものがあったときは、新法において懲戒の処分の理由とされている事実があったものとみなして新法の規定を適用する。
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "改正後の弁理士法" and "改正前の弁理士法" are linked to the law itself (the versions are not distinguished).
+        assert.deepStrictEqual(
+            ["新法", "旧法"].map(name => declarationsOf(analysis, name).map(d => [d.type, d.value?.isCandidate === false && d.value.text])),
+            [
+                [["LawTitle", "平成十二年法律第四十九号"]],
+                [["LawTitle", "平成十二年法律第四十九号"]],
+            ],
+        );
+
+        // "新法第八条第二号" in the supplementary provision refers to the main provision,
+        // not to 第八条 of the supplementary provision (the closest one).
+        assert.deepStrictEqual(
+            pfsWithPathOf(analysis).filter(pf => ["第八条", "第二号"].includes(pf.name ?? "")).slice(0, 2),
+            [
+                { name: "第八条", targetScope: "internal", targetLawNum: undefined, targetPath: "Article=8" },
+                { name: "第二号", targetScope: "internal", targetLawNum: undefined, targetPath: "Article=8/Item=2" },
+            ],
+        );
+    });
+
+    it("Success case: \"附則\" following the law itself cited with LawNum is located in the law itself", async () => {
+        /* eslint-disable no-irregular-whitespace */
+        const lawtext = `\
+塩事業法
+（平成八年法律第三十九号）
+
+第一条　この法律は、塩が国民生活に不可欠な代替性のない物資であることにかんがみ、塩事業の適切な運営による良質な塩の安定的な供給の確保と我が国塩産業の健全な発展を図るために必要な措置を講ずることにより、国民生活の安定に資することを目的とする。
+
+      附　則
+
+  （施行日前に輸入の委託をした塩に関する経過措置）
+第二十五条　センターは、施行日前において会社が輸入を委託した旧法第二十七条第一項に規定する化学製品の製造の用に供するための塩で施行日後において輸入がされたものについては、第二十二条第一項第一号及び附則第四十一条第一項の規定にかかわらず、当該化学製品の製造の用に供する者に売り渡すことができる。
+
+  （特別価格で売り渡された塩に関する経過措置）
+第二十七条　この場合において、これらの規定のうち次の表の上欄に掲げる規定中同表の中欄に掲げる字句は、それぞれ同表の下欄に掲げる字句とする。
+
+  * - 旧法第二十七条第三項
+    - 買い受けた塩
+    - 買い受けた塩（塩事業法（平成八年法律第三十九号）附則第二十五条の規定により同法第二十一条第二項に規定するセンターから買い受けた塩を含む。）
+`;
+        const { analysis } = await analyzeLawtext(lawtext);
+
+        // "塩事業法（平成八年法律第三十九号）" is the law itself, and "附則第二十五条" is located in the law itself
+        // (the first supplementary provision in the document order), like "この法律附則第二十五条".
+        assert.deepStrictEqual(
+            pfsWithPathOf(analysis).filter(pf => ["附則", "第二十五条"].includes(pf.name ?? "")).slice(-2),
+            [
+                { name: "附則", targetScope: "internal", targetLawNum: undefined, targetPath: "SupplProvision" },
+                { name: "第二十五条", targetScope: "internal", targetLawNum: undefined, targetPath: "SupplProvision/Article=25" },
+            ],
+        );
     });
 
     it("Success case: head of a name list for orders based on a law other than the superior law is not accepted", async () => {

@@ -37,7 +37,7 @@ const isLawTitleNameListHead = (
 
     const rootEL = sentenceEnvsStruct.rootContainer.el;
     if (!std.isLaw(rootEL)) return false;
-    const ownLawNum = rootEL.children.find(std.isLawNum)?.text() ?? null;
+    const ownLawNum = std.ownLawOf(rootEL).lawNum;
     const enactStatementText = (rootEL.children.find(std.isLawBody)?.children ?? [])
         .filter(std.isEnactStatement)
         .map(el => el.text())
