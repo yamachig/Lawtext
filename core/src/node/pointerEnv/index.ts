@@ -14,6 +14,8 @@ import makePath from "../../path/v1/make.ts";
 import { isReferredByLawKindWord } from "../../law/lawKindWord.ts";
 import { articleGroupTags, ownLawOf, parseAppdxItemName, paragraphItemTags, supplProvisionAppdxItemTags } from "../../law/std/helpers.ts";
 import { makeTextFragments } from "./textFragments.ts";
+import { irohaChars } from "../../law/num.ts";
+import { arabicDigits, romanDigits } from "../../parser/cst/rules/lexical.ts";
 
 export interface InternalLocatedInfo {
     type: "internal",
@@ -119,14 +121,36 @@ const writtenLawNameOf = (pointerLike: [____VarRef, ____LawRef] | ____LawRef): s
     return pointerLike.children.filter(c => !(c instanceof __Parentheses || c instanceof ____LawNum)).map(c => (typeof c === "string" ? c : c.text())).join("");
 };
 
+const reSubitemName = /^([(（]?)(.*?)[)）]?$/;
+const reIroha = new RegExp(`^[${irohaChars}]$`);
+const reArabicDigits = new RegExp(`^[${arabicDigits}]+$`);
+const reRomanDigits = new RegExp(`^[${romanDigits}]+$`);
+
+// e.g. "イ" -> "iroha", "（１）" -> "parenthesized-digits", "（ｉ）" -> "parenthesized-roman", "（ロ）" -> "parenthesized-iroha"
+const subitemNameFormOf = (name: string): string => {
+    const [, opening, inner] = reSubitemName.exec(name) ?? ["", "", name];
+    const kind = (
+        reIroha.test(inner) ? "iroha"
+            : reArabicDigits.test(inner) ? "digits"
+                : reRomanDigits.test(inner) ? "roman"
+                    : "other"
+    );
+    return `${opening ? "parenthesized-" : ""}${kind}`;
+};
+
+// A subitem ("イ", "（１）", "（ｉ）") is at the level next to its parent ("第二号イ" -> Subitem1, "イ（１）" -> Subitem2).
+const nextParagraphItemTagOf = (parentTag: string): string | null => {
+    const parentIndex = (paragraphItemTags as readonly string[]).indexOf(parentTag);
+    if (parentIndex < paragraphItemTags.indexOf("Item")) return null;
+    return paragraphItemTags[parentIndex + 1] ?? null;
+};
+
 export const externalPathTagOf = (fragment: ____PF, parentPath: string): string | null => {
     const { targetType } = fragment.attr;
     if (targetType === "SUBITEM") {
         const parentTag = /^[A-Za-z]+\d*/.exec(parentPath.split("/").at(-1) ?? "")?.[0] ?? null;
         if (parentTag === null) return null;
-        const parentIndex = (paragraphItemTags as readonly string[]).indexOf(parentTag);
-        if (parentIndex < paragraphItemTags.indexOf("Item")) return null;
-        return paragraphItemTags[parentIndex + 1] ?? null;
+        return nextParagraphItemTagOf(parentTag);
     } else if (targetType === "APPDX") {
         if (parentPath !== "") return null;
         const tag = parseAppdxItemName(fragment.attr.name)?.tag ?? null;
@@ -687,7 +711,7 @@ export class PointerEnv {
                 }
 
             } else if (fragments[0].attr.targetType === "SUBITEM") {
-                // e.g. "イ"
+                // e.g. "イ", "（２）" in "イ（１）及び（２）"
 
                 // Assuming no prependedLawRef
 
@@ -704,7 +728,10 @@ export class PointerEnv {
                             ...prevFragments.slice(prev.skipSameCount),
                         ];
 
-                        const fqDupIndex = fqPrefixCandidate.findIndex(f => f.attr.targetType === fragments[0].attr.targetType);
+                        // A subitem replaces the preceding subitem written in the same form
+                        // (e.g. "（２）" replaces "（１）" in "第一号イ（１）及び（２）", "ロ" replaces "イ" in "第一号イ（１）及びロ").
+                        const form = subitemNameFormOf(fragments[0].attr.name);
+                        const fqDupIndex = fqPrefixCandidate.findLastIndex(f => f.attr.targetType === fragments[0].attr.targetType && subitemNameFormOf(f.attr.name) === form);
                         const fqPrefixFragments = (fqDupIndex < 0) ? fqPrefixCandidate : fqPrefixCandidate.slice(0, fqDupIndex);
                         return {
                             type: "external",
@@ -884,6 +911,7 @@ const locateContainersFromParent = (parentContainer: Container, fragment: ____PF
             )),
         ];
     } else {
+        const subitemTag = (fragment.attr.targetType === "SUBITEM") ? nextParagraphItemTagOf(parentContainer.el.tag) : null;
         const container = parentContainer.find((
             c =>
                 (
@@ -891,7 +919,11 @@ const locateContainersFromParent = (parentContainer: Container, fragment: ____PF
                         (c.el.tag === fragment.attr.targetType)
                     || (
                         (fragment.attr.targetType === "SUBITEM")
-                        && (/^Subitem\d+$/.exec(c.el.tag) !== null)
+                        && (
+                            (subitemTag !== null)
+                                ? (c.el.tag === subitemTag)
+                                : (/^Subitem\d+$/.exec(c.el.tag) !== null)
+                        )
                     )
                     )
                 && ((c.num ?? null) === (fragment.attr.num ?? null))

@@ -307,7 +307,175 @@ describe("Test targetPath of external references", () => {
         assert.strictEqual(fragment.attr.num, "6");
         assert.strictEqual(fragment.attr.targetPath, "AppdxStyle=6");
     });
+
+    it("uses Subitem2 for a parenthesized number after a subitem (社会福祉法施行規則 第三十九条第四項)", async () => {
+        const xml = makeLawXML(
+            "MinisterialOrdinance",
+            "昭和二十六年厚生省令第二十八号",
+            "社会福祉法施行規則",
+            [
+                "社会福祉法（昭和二十六年法律第四十五号。以下「法」という。）第十九条第一項第五号に規定する厚生労働省令で定める者は、次のとおりとする。",
+                "法第百二十七条第五号ロ（３）に規定する当該一般社団法人の各役員と厚生労働省令で定める特殊の関係がある者は、次に掲げる者とする。",
+            ],
+        );
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [subitem1Fragment] = findPFs(el, "ロ");
+        assert.exists(subitem1Fragment);
+        assert.strictEqual(subitem1Fragment.attr.targetPath, "Article=127/Item=5/Subitem1=2");
+
+        const [subitem2Fragment] = findPFs(el, "（３）");
+        assert.exists(subitem2Fragment);
+        assert.strictEqual(subitem2Fragment.attr.targetScope, "external");
+        assert.strictEqual(subitem2Fragment.attr.targetLawNum, "昭和二十六年法律第四十五号");
+        assert.strictEqual(subitem2Fragment.attr.targetPath, "Article=127/Item=5/Subitem1=2/Subitem2=3");
+    });
+    it("uses Subitem3 for a parenthesized iroha after a parenthesized number (廃棄物の処理及び清掃に関する法律施行規則 第一条の五)", async () => {
+        const xml = makeLawXML(
+            "MinisterialOrdinance",
+            "昭和四十六年厚生省令第三十五号",
+            "廃棄物の処理及び清掃に関する法律施行規則",
+            [
+                "廃棄物の処理及び清掃に関する法律施行令（昭和四十六年政令第三百号。以下「令」という。）第一条第一号の二の環境省令で定める廃水銀は、水銀又はその化合物が使用されている製品（以下「水銀使用製品」という。）が一般廃棄物となつたものから回収したものとする。",
+                "令第三条第一号リ（１）（ロ）の規定による掲示板は、縦及び横それぞれ六十センチメートル以上であり、かつ、次に掲げる事項を表示したものでなければならない。",
+            ],
+        );
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [subitem3Fragment] = findPFs(el, "（ロ）");
+        assert.exists(subitem3Fragment);
+        assert.strictEqual(subitem3Fragment.attr.targetScope, "external");
+        assert.strictEqual(subitem3Fragment.attr.targetLawNum, "昭和四十六年政令第三百号");
+        assert.strictEqual(subitem3Fragment.attr.targetPath, "Article=3/Item=1/Subitem1=9/Subitem2=1/Subitem3=2");
+    });
+    it("puts a parenthesized number after a conjunction at the level of the preceding one (都市再開発法施行令 第一条の四第二項)", async () => {
+        const xml = makeLawXML(
+            "CabinetOrder",
+            "昭和四十四年政令第二百三十二号",
+            "都市再開発法施行令",
+            [
+                "都市再開発法（以下「法」という。）第二条第四号の政令で定める公共の用に供する施設は、緑地、下水道、河川、運河、水路並びに学校教育法（昭和二十二年法律第二十六号）第二条第二項に規定する公立学校のうち小学校、中学校及び義務教育学校とする。",
+                "法第三条の二第二号イ（１）及び（２）の政令で定める割合は、十分の七とする。",
+            ],
+        );
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [firstFragment] = findPFs(el, "（１）");
+        assert.exists(firstFragment);
+        assert.strictEqual(firstFragment.attr.targetPath, "Article=3_2/Item=2/Subitem1=1/Subitem2=1");
+
+        const [secondFragment] = findPFs(el, "（２）");
+        assert.exists(secondFragment);
+        assert.strictEqual(secondFragment.attr.targetScope, "external");
+        assert.strictEqual(secondFragment.attr.targetLawNum, "昭和四十四年法律第三十八号");
+        assert.strictEqual(secondFragment.attr.targetPath, "Article=3_2/Item=2/Subitem1=1/Subitem2=2");
+    });
 });
+
+describe("Test PointerEnv.locate for subitems", () => {
+
+    // "ロ" (Subitem1, Num 2) must not be confused with "（２）" (Subitem2, Num 2) under "イ",
+    // and "（５）" is searched under "ロ" (the Subitem2 level next to "ロ").
+    it("locates a subitem at the level next to its parent (国家戦略特別区域法施行規則 第三条第二号)", async () => {
+        const xml = `\
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<Law Era="Heisei" Lang="ja" LawType="MinisterialOrdinance" Num="20" Year="26">
+  <LawNum>平成二十六年内閣府令第二十号</LawNum>
+  <LawBody>
+    <LawTitle>国家戦略特別区域法施行規則</LawTitle>
+    <MainProvision>
+      <Article Num="1">
+        <ArticleTitle>第一条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">国家戦略特別区域法（以下「法」という。）第二条第二項第二号の内閣府令で定める事業は、次に掲げるものとする。</Sentence>
+          </ParagraphSentence>
+          <Item Num="1">
+            <ItemTitle>一</ItemTitle>
+            <ItemSentence>
+              <Sentence Num="1" WritingMode="vertical">産業の国際競争力の強化又は国際的な経済活動の拠点の形成に資するものとして我が国の経済社会の活力の向上及び持続的発展に寄与することが見込まれる事業であって次に掲げるもの（次号に掲げるものを除く。）</Sentence>
+            </ItemSentence>
+          <Subitem1 Num="1">
+            <Subitem1Title>イ</Subitem1Title>
+            <Subitem1Sentence><Sentence Num="1" WritingMode="vertical">高度な医療の提供に資する医療技術、医療機器若しくは医薬品の研究開発又はその成果を活用した製品の開発若しくは生産若しくは役務の開発若しくは提供に関する事業であって次に掲げるもの</Sentence></Subitem1Sentence>
+            <Subitem2 Num="1">
+              <Subitem2Title>（１）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">放射線療法その他高度な医療の提供に資する医薬品又は医療機器の研究開発又は製造に関する事業（これらの事業に必要な施設又は設備の整備又は運営に関する事業を含む。）</Sentence></Subitem2Sentence>
+            </Subitem2>
+            <Subitem2 Num="2">
+              <Subitem2Title>（２）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">高度な細胞の再生及び移植による再生医療（以下この（２）及び第十一条の二第二号イ（１）において「高度再生医療」という。）の研究開発又は高度再生医療を行うために必要な物質の培養、製造若しくは研究開発に関する事業（これらの事業に必要な施設又は設備の整備又は運営に関する事業を含む。）</Sentence></Subitem2Sentence>
+            </Subitem2>
+          </Subitem1>
+          <Subitem1 Num="2">
+            <Subitem1Title>ロ</Subitem1Title>
+            <Subitem1Sentence><Sentence Num="1" WritingMode="vertical">我が国の経済社会の活力の向上及び持続的発展に寄与することが見込まれる産業に係る国際的な事業機会の創出その他当該産業に係る国際的な規模の事業活動の促進に資する事業であって次に掲げるもの</Sentence></Subitem1Sentence>
+            <Subitem2 Num="1">
+              <Subitem2Title>（１）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">二以上の法人（これらの法人の本店又は主たる事務所が所在する国又は海外の地域の数が二以上であるものに限る。）のそれぞれの総株主等の議決権（総株主又は総出資者の議決権をいう。）の過半数を取得し、又は保有することにより、当該二以上の法人が行う事業の方針を策定するとともに、内部統制の整備支援、資金運用等の業績管理その他の当該二以上の法人が行う事業を統括する事業（当該事業に係る第三条第一項に規定する事業実施計画が内閣総理大臣が定める要件を満たすものに限る。）</Sentence></Subitem2Sentence>
+            </Subitem2>
+            <Subitem2 Num="2">
+              <Subitem2Title>（２）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">国際会議等に参加する者の利用に供する大規模な集会施設、宿泊施設、文化施設その他の利用に供する施設又は設備の整備、運営又はサービスの提供に関する事業（国際会議等に参加する者に係るものに限る。）</Sentence></Subitem2Sentence>
+            </Subitem2>
+            <Subitem2 Num="3">
+              <Subitem2Title>（３）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">国際会議等への外国人の参加に必要な渡航に係る手続の代行又は当該渡航に付随して行う通訳案内その他の外国人の参加者の便宜となるサービスの提供に関する事業</Sentence></Subitem2Sentence>
+            </Subitem2>
+            <Subitem2 Num="4">
+              <Subitem2Title>（４）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">外国会社（会社法（平成十七年法律第八十六号）第二条第二号に規定する外国会社をいう。（７）及び（８）において同じ。）、国際機関その他の者に勤務する者の子女又は海外から招へいした研究者の子女を対象とした外国語による教育に関する事業</Sentence></Subitem2Sentence>
+            </Subitem2>
+            <Subitem2 Num="5">
+              <Subitem2Title>（５）</Subitem2Title>
+              <Subitem2Sentence><Sentence Num="1" WritingMode="vertical">主に英語により授業を行い、かつ、外国籍を有する生徒が過半である学校教育法（昭和二十二年法律第二十六号）第一条に規定する学校又は同法第百三十四条に規定する各種学校（第三条第一項第二号から第四号までにおいて「外国人学校」という。）の用に供される施設（その用に供されなくなった場合には建築基準法令の規定（建築基準法（昭和二十五年法律第二百一号）並びにこれに基づく命令及び条例の規定をいう。第三条第一項第二号において同じ。）に適合しないこととなるものに限る。）の整備に関する事業</Sentence></Subitem2Sentence>
+            </Subitem2>
+          </Subitem1>
+          </Item>
+        </Paragraph>
+      </Article>
+      <Article Num="3">
+        <ArticleTitle>第三条</ArticleTitle>
+        <Paragraph Num="1">
+          <ParagraphNum/>
+          <ParagraphSentence>
+            <Sentence Num="1" WritingMode="vertical">第一条各号に規定する事業を実施しようとする者は、当該事業を行うことについての計画その他の事項について記載した別記様式第一による事業実施計画に、当該者の次に掲げる書類を添えて、これらを国家戦略特別区域担当大臣（法第七条第一項第一号に規定する国家戦略特別区域担当大臣をいう。以下同じ。）に提出するものとする。</Sentence>
+          </ParagraphSentence>
+          <Item Num="2">
+            <ItemTitle>二</ItemTitle>
+            <ItemSentence>
+              <Sentence Num="1" WritingMode="vertical">第一条第一号ロ（５）に掲げる事業を実施しようとする者にあっては、当該事業を行う土地の区域について決定された都市計画に関する図書（当該事業に係る外国人学校の用に供される施設が、その用に供されなくなった場合には建築基準法令の規定に適合しないこととなることが明らかであることが確認できるものに限る。）の写し</Sentence>
+            </ItemSentence>
+          </Item>
+        </Paragraph>
+      </Article>
+    </MainProvision>
+  </LawBody>
+</Law>
+`;
+        const el = xmlToEL(xml) as std.StdEL;
+        await analyze({ elToBeModified: el });
+        assertTargetPathsParsable(el);
+
+        const [subitem1Fragment] = findPFs(el, "ロ");
+        assert.exists(subitem1Fragment);
+        assert.strictEqual(subitem1Fragment.attr.targetScope, "internal");
+        assert.strictEqual(subitem1Fragment.attr.targetPath, "Article=1/Item=1/Subitem1=2");
+
+        const [subitem2Fragment] = findPFs(el, "（５）");
+        assert.exists(subitem2Fragment);
+        assert.strictEqual(subitem2Fragment.attr.targetScope, "internal");
+        assert.strictEqual(subitem2Fragment.attr.targetPath, "Article=1/Item=1/Subitem1=2/Subitem2=5");
+    });
+});
+
 
 describe("Test externalPathTagOf", () => {
     const makePF = (targetType: PointerTargetType, name: string) => new ____PF({ relPos: RelPos.NAMED, targetType, name, range: null });

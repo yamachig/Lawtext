@@ -86,8 +86,10 @@ export const $pointer: WithErrorRule<____Pointer> = factory
         .orSequence(s => s
             .and(r => r
                 .choice(c => c
-                    .or(() => $anyWherePointerFragment)
-                    .or(() => $firstOnlyPointerFragment)
+                    .or(() => $subitemPointerFragments)
+                    .or(() => $followingParenthesizedSubitemPointerFragments)
+                    .orSequence(s => s.and(() => $anyWherePointerFragment, "fragment").action(({ fragment }) => [fragment]))
+                    .orSequence(s => s.and(() => $firstOnlyPointerFragment, "fragment").action(({ fragment }) => [fragment]))
                 )
             , "first")
             .and(r => r
@@ -98,14 +100,15 @@ export const $pointer: WithErrorRule<____Pointer> = factory
                         , "prevModifierParentheses")
                         .and(r => r
                             .choice(c => c
-                                .or(() => $anyWherePointerFragment)
-                                .or(() => $secondaryOnlyPointerFragment)
+                                .or(() => $subitemPointerFragments)
+                                .orSequence(s => s.and(() => $anyWherePointerFragment, "fragment").action(({ fragment }) => [fragment]))
+                                .orSequence(s => s.and(() => $secondaryOnlyPointerFragment, "fragment").action(({ fragment }) => [fragment]))
                             )
-                        , "fragment")
-                        .action(({ prevModifierParentheses, fragment }) => {
+                        , "fragments")
+                        .action(({ prevModifierParentheses, fragments }) => {
                             return [
                                 ...(prevModifierParentheses ? [prevModifierParentheses] : []),
-                                { value: fragment, errors: [] },
+                                ...fragments.map(fragment => ({ value: fragment, errors: [] })),
                             ] as {
                                 value: __Parentheses | ____PF,
                                 errors: ErrorMessage[],
@@ -118,7 +121,7 @@ export const $pointer: WithErrorRule<____Pointer> = factory
                 return {
                     value: new ____Pointer({
                         children: [
-                            first,
+                            ...first,
                             ...rest.map(s => s.map(({ value }) => value)).flat(),
                         ],
                         range: range(),
@@ -508,6 +511,51 @@ export const $secondaryOnlyPointerFragment = factory
             })
             )
         )
+    )
+    ;
+
+const ptnParenthesizedNumber = `[(（](?:[${arabicDigits}]+|[${romanDigits}]+)[)）]`;
+const ptnParenthesizedSubitem = `[(（](?:[${arabicDigits}]+|[${romanDigits}]+|[${irohaChars}])[)）]`;
+const ptnSubitemConnector = "(?:、|，|及び|並びに|又は|若しくは|から)";
+const reAfterParenthesizedSubitemAndConnector = new RegExp(`[${irohaChars}](?:${ptnParenthesizedSubitem})+(?:${ptnSubitemConnector}(?:${ptnParenthesizedSubitem})+)*${ptnSubitemConnector}$`);
+
+const makeSubitemPFs = (names: string[], start: number) => names.map((name, i) => {
+    const offset = names.slice(0, i).reduce((sum, n) => sum + n.length, start);
+    return new ____PF({
+        relPos: RelPos.NAMED,
+        targetType: "SUBITEM",
+        name,
+        range: [offset, offset + name.length],
+    });
+});
+
+const $restParenthesizedSubitems = factory
+    .zeroOrMore(r => r
+        .regExp(new RegExp(`^${ptnParenthesizedSubitem}`)) // e.g. "（ｉ）" in "ロ（３）（ｉ）", "（ロ）" in "リ（１）（ロ）"
+    );
+
+export const $subitemPointerFragments = factory
+    .withName("subitemPointerFragments")
+    .sequence(s => s
+        .and(r => r.regExp(new RegExp(`^[${irohaChars}](?![${irohaChars}])`)), "iroha")
+        .and(r => r.regExp(new RegExp(`^${ptnParenthesizedNumber}`)), "firstParenthesized") // e.g. "（３）" in "ロ（３）"
+        .and(() => $restParenthesizedSubitems, "restParenthesized")
+        .action(({ iroha, firstParenthesized, restParenthesized, range }) => (
+            makeSubitemPFs([iroha, firstParenthesized, ...restParenthesized], range()[0])
+        ))
+    )
+    ;
+
+// e.g. "（２）" in "イ（１）及び（２）", "（６）" in "イ（４）から（６）"
+export const $followingParenthesizedSubitemPointerFragments = factory
+    .withName("followingParenthesizedSubitemPointerFragments")
+    .sequence(s => s
+        .andOmit(r => r.assert(({ target, offset, baseOffset }) => reAfterParenthesizedSubitemAndConnector.test(target().slice(0, offset() - baseOffset))))
+        .and(r => r.regExp(new RegExp(`^${ptnParenthesizedNumber}`)), "firstParenthesized")
+        .and(() => $restParenthesizedSubitems, "restParenthesized")
+        .action(({ firstParenthesized, restParenthesized, range }) => (
+            makeSubitemPFs([firstParenthesized, ...restParenthesized], range()[0])
+        ))
     )
     ;
 
